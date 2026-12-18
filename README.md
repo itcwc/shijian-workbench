@@ -14,6 +14,11 @@
 
 无需登录即可使用。数据保存在当前浏览器中。换设备、换访问地址或清理浏览器数据前，可先在「系统设置 → 数据备份」导出备份。
 
+## 相关项目
+
+- [页间](https://itcwc.github.io/yejian-reader/?lang=zh-CN) · 离线阅读电子书，用自己的 WebDAV 同步阅读进度。[GitHub](https://github.com/itcwc/yejian-reader)
+- [Cnotely](https://cnotely.com/zh/) · 摘录网页，整理成笔记和复习卡片，按计划回顾。
+
 ## 本地运行
 
 使用 Node.js 24 和 npm。

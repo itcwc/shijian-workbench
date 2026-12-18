@@ -74,7 +74,8 @@ h3 { font-size: var(--sj-text-lg); font-weight: 600; line-height: 1.5; }
 .edition-others p { margin-top: 4px; color: var(--sj-text-secondary); font-size: var(--sj-text-xs); }
 .site-footer { border-top: 1px solid var(--sj-border-subtle); }
 .footer-row { display: flex; align-items: center; gap: 32px; justify-content: space-between; min-height: 120px; padding-block: 24px; color: var(--sj-text-secondary); font-size: var(--sj-text-sm); }
-.footer-projects { display: flex; gap: 16px; }
+.footer-projects { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.footer-projects a { white-space: nowrap; color: var(--sj-text-primary); }
 @media (max-width: 1023px) {
   .site-width { width: calc(100% - 48px); }
   .hero { padding-top: 64px; }

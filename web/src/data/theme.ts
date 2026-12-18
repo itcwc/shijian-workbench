@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { ref } from 'vue'
 
 const THEME_KEY = 'wb_theme_v1'
@@ -21,7 +22,7 @@ export function saveTheme(theme: WorkbenchTheme) {
   try {
     localStorage.setItem(THEME_KEY, theme)
   } catch {
-    throw new Error('无法保存主题设置。')
+    throw new Error(t('saveThemeError'))
   }
   workbenchTheme.value = theme
 }

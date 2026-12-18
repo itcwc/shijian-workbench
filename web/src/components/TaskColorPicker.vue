@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { TASK_COLORS, type TaskColor } from '../data/taskStore'
 
 defineProps<{ showLabel?: boolean }>()
@@ -6,8 +7,8 @@ const color = defineModel<TaskColor>({ required: true })
 </script>
 
 <template>
-  <div class="color-picker" role="group" aria-label="任务颜色">
-    <span v-if="showLabel" class="color-label">颜色</span>
+  <div class="color-picker" role="group" :aria-label="t('taskColor')">
+    <span v-if="showLabel" class="color-label">{{ t('color') }}</span>
     <button
       v-for="option in TASK_COLORS"
       :key="option.name"

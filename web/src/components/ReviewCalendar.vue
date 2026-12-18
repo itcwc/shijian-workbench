@@ -1,22 +1,37 @@
 <script setup lang="ts">
+import { countLabel, language, t } from '../i18n'
 import { CalendarDays, CheckCheck, ChevronLeft, ChevronRight, Layers, ListChecks } from 'lucide-vue-next'
 import { computed, nextTick, ref } from 'vue'
-import { colorHex, fmt, tasks, type Task, type TaskColor } from '../data/taskStore'
+import { colorHex, displayText, fmt, tasks, type Task, type TaskColor } from '../data/taskStore'
 import TaskColorFilter from './TaskColorFilter.vue'
 
 const selectedDate = ref(new Date())
 const selectedColors = ref<TaskColor[]>([])
 const showExamples = ref(false)
 const calendarGrid = ref<HTMLDivElement>()
-const weekdays = ['一', '二', '三', '四', '五', '六', '日']
+const weekdays = computed(() => language.value === 'en'
+  ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+  : ['一', '二', '三', '四', '五', '六', '日'])
 const selectedKey = computed(() => fmt(selectedDate.value))
 const monthKey = computed(() => selectedKey.value.slice(0, 7))
-const monthLabel = computed(() => `${selectedDate.value.getFullYear()} 年 ${selectedDate.value.getMonth() + 1} 月`)
-const dayLabel = computed(() => `${selectedDate.value.getMonth() + 1} 月 ${selectedDate.value.getDate()} 日`)
-const weekdayLabel = computed(() => `星期${weekdays[(selectedDate.value.getDay() + 6) % 7]}`)
+const formatDate = (options: Intl.DateTimeFormatOptions) =>
+  computed(() => selectedDate.value.toLocaleDateString(language.value, options))
+const monthLabel = formatDate({ year: 'numeric', month: 'long' })
+const shortMonthLabel = formatDate({ year: 'numeric', month: 'short' })
+const dayLabel = formatDate({ month: 'long', day: 'numeric' })
+const weekdayLabel = formatDate({ weekday: 'long' })
+function daySummary(real: number, examples: number) {
+  const completed = language.value === 'en' ? real + ' completed' : real + ' 项完成'
+  return completed + (examples ? ' · ' + countLabel(examples, 'example') : '')
+}
 
 function isExample(task: Task) {
-  return /^calendar_demo_\d+$/.test(task.id) && task.title.startsWith('【示例】')
+  return /^calendar_demo_\d+$/.test(task.id) && (task.title.startsWith('【示例】') || task.title.startsWith('[Example] '))
+}
+
+function calendarTitle(task: Task) {
+  const text = displayText(task)
+  return text !== task && isExample(task) ? text.title.replace(/^(【示例】|\[Example\] )/, '') : text.title
 }
 
 const completedTasks = computed(() => tasks.value.filter((task) => task.done && task.completedOn))
@@ -49,12 +64,12 @@ const selectedExampleCount = computed(() => selectedTasks.value.filter(isExample
 const monthHasVisibleTasks = computed(() => [...tasksByDate.value.keys()].some((day) => day.startsWith(`${monthKey.value}-`)))
 const emptyMonthMessage = computed(() => {
   if (monthHasVisibleTasks.value) return ''
-  if (selectedColors.value.length) return '本月没有符合颜色筛选的记录，可以清除筛选查看全部。'
-  return '本月还没有完成记录。完成任务后，会自动出现在对应日期。'
+  if (selectedColors.value.length) return t('noMonthMatch')
+  return t('noMonth')
 })
 const emptyDayMessage = computed(() => {
-  if (selectedColors.value.length) return '当天没有符合颜色筛选的记录，试试其他颜色或清除筛选。'
-  return selectedKey.value === fmt(new Date()) ? '今天完成的任务会自动汇集到这里。' : '这一天还没有完成记录，可以选择其他日期回顾。'
+  if (selectedColors.value.length) return t('noDayMatch')
+  return selectedKey.value === fmt(new Date()) ? t('noToday') : t('noDay')
 })
 const calendarDays = computed(() => {
   const year = selectedDate.value.getFullYear()
@@ -72,7 +87,7 @@ const calendarDays = computed(() => {
       date, key, items, realCount,
       isCurrentMonth: date.getMonth() === month,
       isToday: key === fmt(new Date()),
-      label: `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日，${realCount}项完成${examples ? `，${examples}项示例` : ''}`,
+      label: date.toLocaleDateString(language.value, { year: 'numeric', month: 'long', day: 'numeric' }) + ' · ' + daySummary(realCount, examples),
     }
   })
 })
@@ -100,64 +115,67 @@ async function moveCalendarFocus(event: KeyboardEvent) {
 </script>
 
 <template>
-  <el-scrollbar class="review-scrollbar" aria-label="月度复盘滚动区域" tabindex="0">
-    <section class="review-calendar" aria-label="月度复盘">
+  <el-scrollbar class="review-scrollbar" :aria-label="t('reviewScroll')" tabindex="0">
+    <section class="review-calendar" :aria-label="t('monthly')">
       <header class="review-heading">
         <div>
-          <el-text tag="h1" size="large">每一件完成，都算进展</el-text>
-          <el-text tag="p" size="small" type="info">回看这个月做成的事，也看见自己的节奏。</el-text>
+          <el-text tag="h1" size="large">{{ t('reviewTitle') }}</el-text>
+          <el-text tag="p" size="small" type="info">{{ t('reviewSubtitle') }}</el-text>
         </div>
         <el-text class="review-local" size="small" type="info">
-          <span />记录来自本地任务
+          <span />{{ t('localTasks') }}
         </el-text>
       </header>
 
       <div class="review-toolbar">
         <div class="month-navigation">
-          <el-text tag="h2" size="large">{{ monthLabel }}</el-text>
+          <el-text tag="h2" size="large">
+            <span class="month-full">{{ monthLabel }}</span>
+            <span class="month-short">{{ shortMonthLabel }}</span>
+          </el-text>
           <el-button-group>
-            <el-button :icon="ChevronLeft" size="small" aria-label="上个月" @click="changeMonth(-1)" />
-            <el-button :icon="ChevronRight" size="small" aria-label="下个月" @click="changeMonth(1)" />
+            <el-button :icon="ChevronLeft" size="small" :aria-label="t('prevMonth')" @click="changeMonth(-1)" />
+            <el-button :icon="ChevronRight" size="small" :aria-label="t('nextMonth')" @click="changeMonth(1)" />
           </el-button-group>
-          <el-button size="small" @click="selectedDate = new Date()">今天</el-button>
+          <el-button size="small" @click="selectedDate = new Date()">{{ t('today') }}</el-button>
         </div>
-        <TaskColorFilter v-model="selectedColors" :items="monthlyRealTasks" size="small" placeholder="全部颜色" />
+        <TaskColorFilter v-model="selectedColors" :items="monthlyRealTasks" size="small" :placeholder="t('allColors')" />
       </div>
 
-      <div class="review-summary" aria-label="本月真实任务统计" aria-live="polite">
+      <div class="review-summary" :aria-label="t('monthlyTotals')" aria-live="polite">
         <div class="summary-item summary-item--primary">
           <span class="summary-icon"><CheckCheck :size="19" /></span>
-          <el-statistic title="本月完成" :value="monthlyStats.completed">
-            <template #suffix><el-text size="small" type="info">项任务</el-text></template>
+          <el-statistic :title="t('total')" :value="monthlyStats.completed">
+            <template #suffix><el-text size="small" type="info">{{ language === 'en' ? (monthlyStats.completed === 1 ? 'task' : 'tasks') : '项任务' }}</el-text></template>
           </el-statistic>
         </div>
         <div class="summary-item summary-item--success">
           <span class="summary-icon"><CalendarDays :size="19" /></span>
-          <el-statistic title="有完成记录" :value="monthlyStats.days">
-            <template #suffix><el-text size="small" type="info">天</el-text></template>
+          <el-statistic :title="t('days')" :value="monthlyStats.days">
+            <template #suffix><el-text size="small" type="info">{{ language === 'en' ? (monthlyStats.days === 1 ? 'day' : 'days') : '天' }}</el-text></template>
           </el-statistic>
         </div>
         <div class="summary-item summary-item--warning">
           <span class="summary-icon"><Layers :size="19" /></span>
-          <el-statistic title="单日最多" :value="monthlyStats.best">
-            <template #suffix><el-text size="small" type="info">项任务</el-text></template>
+          <el-statistic :title="t('best')" :value="monthlyStats.best">
+            <template #suffix><el-text size="small" type="info">{{ language === 'en' ? (monthlyStats.best === 1 ? 'task' : 'tasks') : '项任务' }}</el-text></template>
           </el-statistic>
         </div>
       </div>
 
       <div class="review-context">
-        <el-text size="small" type="info">{{ selectedColors.length ? '已按颜色筛选 · ' : '' }}统计仅包含真实任务</el-text>
+        <el-text size="small" type="info">{{ selectedColors.length ? t('filtered') : '' }}{{ t('realOnly') }}</el-text>
         <div v-if="exampleCount || showExamples" class="example-switch">
-          <el-text size="small" type="info">显示示例<span v-if="exampleCount">（{{ exampleCount }}）</span></el-text>
-          <el-switch v-model="showExamples" size="small" aria-label="显示示例记录，示例不计入统计" />
+          <el-text size="small" type="info">{{ t('examples') }}<span v-if="exampleCount"> ({{ exampleCount }})</span></el-text>
+          <el-switch v-model="showExamples" size="small" :aria-label="t('examplesHint')" />
         </div>
       </div>
 
       <div class="review-layout">
-        <section class="calendar-panel" aria-label="成果日历">
+        <section class="calendar-panel" :aria-label="t('calendar')">
           <div class="panel-heading">
-            <el-text tag="h3">成果日历</el-text>
-            <el-text size="small" type="info">选择日期，回看当天</el-text>
+            <el-text tag="h3">{{ t('calendar') }}</el-text>
+            <el-text size="small" type="info">{{ t('selectDay') }}</el-text>
           </div>
           <el-text v-if="emptyMonthMessage" tag="p" size="small" class="month-notice" role="status">{{ emptyMonthMessage }}</el-text>
           <div class="calendar-weekdays" aria-hidden="true">
@@ -179,55 +197,57 @@ async function moveCalendarFocus(event: KeyboardEvent) {
             >
               <span class="day-top">
                 <el-text tag="time" :datetime="day.key" size="small" :type="day.isToday ? 'primary' : !day.isCurrentMonth ? 'info' : undefined">{{ day.date.getDate() }}</el-text>
-                <el-text v-if="day.isToday" class="today-label" size="small" type="primary">今</el-text>
+                <el-text v-if="day.isToday" class="today-label" size="small" type="primary">{{ t('shortToday') }}</el-text>
               </span>
               <span v-if="day.isCurrentMonth && day.items.length" class="day-records">
                 <span v-for="task in day.items.slice(0, 2)" :key="task.id" class="day-task">
                   <span class="task-dot" :style="{ backgroundColor: colorHex(task.color) }" />
-                  <el-text size="small" truncated>{{ task.title }}</el-text>
+                  <el-text size="small" truncated>{{ calendarTitle(task) }}</el-text>
                 </span>
-                <el-text v-if="day.items.length > 2" class="day-more" size="small" type="info">另有 {{ day.items.length - 2 }} 项</el-text>
+                <el-text v-if="day.items.length > 2" class="day-more" size="small" type="info">{{ language === 'en' ? `+${day.items.length - 2} more` : `另有 ${day.items.length - 2} 项` }}</el-text>
               </span>
               <el-text v-if="day.isCurrentMonth && day.items.length" class="day-mobile-count" size="small" type="info">
-                {{ day.realCount ? `${day.realCount} 项` : '示例' }}<span v-if="day.realCount && day.items.length > day.realCount"> · 示例</span>
+                <span v-if="day.realCount">{{ day.realCount }}</span>
+                <span v-if="day.items.length > day.realCount" class="example-dot" aria-hidden="true" />
               </el-text>
             </button>
           </div>
           <div class="calendar-footer">
-            <span class="today-legend" /><el-text size="small" type="info">今天</el-text>
-            <span class="selected-legend" /><el-text size="small" type="info">选中日期</el-text>
-            <el-text class="calendar-help" size="small" type="info">方向键可切换日期</el-text>
+            <span class="today-legend" /><el-text size="small" type="info">{{ t('today') }}</el-text>
+            <span class="selected-legend" /><el-text size="small" type="info">{{ t('selected') }}</el-text>
+            <span v-if="showExamples" class="example-legend"><span class="example-dot" />{{ t('example') }}</span>
+            <el-text class="calendar-help" size="small" type="info">{{ t('keyboard') }}</el-text>
           </div>
         </section>
 
         <aside class="day-panel" aria-labelledby="selected-day-title">
           <div class="day-heading">
             <div>
-              <el-text size="small" type="info">当日回顾 · {{ weekdayLabel }}</el-text>
+              <el-text size="small" type="info">{{ t('dailyReview') }} · {{ weekdayLabel }}</el-text>
               <div class="day-title">
                 <el-text id="selected-day-title" tag="h3" size="large">{{ dayLabel }}</el-text>
-                <el-tag v-if="selectedKey === fmt(new Date())" size="small" type="primary">今天</el-tag>
+                <el-tag v-if="selectedKey === fmt(new Date())" size="small" type="primary">{{ t('today') }}</el-tag>
               </div>
             </div>
             <el-button-group>
-              <el-button :icon="ChevronLeft" size="small" aria-label="前一天" @click="changeDay(-1)" />
-              <el-button :icon="ChevronRight" size="small" aria-label="后一天" @click="changeDay(1)" />
+              <el-button :icon="ChevronLeft" size="small" :aria-label="t('prevDay')" @click="changeDay(-1)" />
+              <el-button :icon="ChevronRight" size="small" :aria-label="t('nextDay')" @click="changeDay(1)" />
             </el-button-group>
           </div>
           <div class="day-count" aria-live="polite">
             <CheckCheck :size="15" />
-            <el-text size="small" type="info">{{ selectedRealCount }} 项完成<span v-if="selectedExampleCount"> · {{ selectedExampleCount }} 项示例</span></el-text>
+            <el-text size="small" type="info">{{ daySummary(selectedRealCount, selectedExampleCount) }}</el-text>
           </div>
           <ul v-if="selectedTasks.length" class="completed-list">
             <li v-for="task in selectedTasks" :key="task.id" class="completed-task">
               <span class="task-check" :style="{ color: colorHex(task.color) }"><CheckCheck :size="17" /></span>
               <div class="task-body">
-                <el-text tag="h4">{{ task.title }}</el-text>
-                <el-text v-if="isExample(task)" class="example-tag" size="small" type="info">示例记录 · 不计入统计</el-text>
+                <el-text tag="h4">{{ calendarTitle(task) }}</el-text>
+                <el-text v-if="isExample(task)" class="example-tag" size="small" type="info">{{ t('exampleTag') }}</el-text>
                 <details v-if="task.content" class="task-details">
-                  <summary><el-text size="small" type="info">任务详情</el-text></summary>
-                  <el-scrollbar class="task-detail-scrollbar" max-height="280px" aria-label="任务详情内容" tabindex="0">
-                    <el-text tag="p" class="task-content">{{ task.content }}</el-text>
+                  <summary><el-text size="small" type="info">{{ t('detail') }}</el-text></summary>
+                  <el-scrollbar class="task-detail-scrollbar" max-height="280px" :aria-label="t('taskNotes')" tabindex="0">
+                    <el-text tag="p" class="task-content">{{ displayText(task).content }}</el-text>
                   </el-scrollbar>
                 </details>
               </div>
@@ -235,11 +255,11 @@ async function moveCalendarFocus(event: KeyboardEvent) {
           </ul>
           <div v-else class="day-empty" role="status">
             <span class="empty-icon"><ListChecks :size="25" :stroke-width="1.5" /></span>
-            <el-text tag="h4">{{ selectedColors.length ? '暂无匹配记录' : '给这一天留一点空白' }}</el-text>
+            <el-text tag="h4">{{ selectedColors.length ? t('noRecords') : t('emptyDay') }}</el-text>
             <el-text tag="p" size="small" type="info">{{ emptyDayMessage }}</el-text>
-            <el-button v-if="selectedColors.length" size="small" plain @click="selectedColors = []">清除颜色筛选</el-button>
+            <el-button v-if="selectedColors.length" size="small" plain @click="selectedColors = []">{{ t('clearColors') }}</el-button>
           </div>
-          <el-text tag="p" class="day-footnote" size="small" type="info">按任务完成日期归档，记录随任务实时更新。</el-text>
+          <el-text tag="p" class="day-footnote" size="small" type="info">{{ t('completedHint') }}</el-text>
         </aside>
       </div>
     </section>
@@ -317,6 +337,10 @@ async function moveCalendarFocus(event: KeyboardEvent) {
 
 .month-navigation h2 {
   white-space: nowrap;
+}
+
+.month-short {
+  display: none;
 }
 
 .month-navigation .el-button-group + .el-button {
@@ -522,7 +546,8 @@ async function moveCalendarFocus(event: KeyboardEvent) {
   padding-left: 10px;
 }
 
-.day-mobile-count {
+.day-mobile-count,
+.example-legend {
   display: none;
 }
 
@@ -752,15 +777,35 @@ async function moveCalendarFocus(event: KeyboardEvent) {
     display: none;
   }
 
+  .day-mobile-count, .example-legend {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    justify-content: center;
+  }
+
   .day-mobile-count {
-    display: block;
     margin-top: 6px;
-    text-align: center;
-    overflow-wrap: anywhere;
+    min-height: 16px;
+    flex-wrap: wrap;
+  }
+
+  .example-legend {
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+    margin-left: 6px;
+  }
+
+  .example-dot {
+    width: 6px;
+    height: 6px;
+    background: var(--el-color-warning);
+    border-radius: 50%;
   }
 
   .calendar-footer {
     padding: 12px;
+    flex-wrap: wrap;
   }
 
   .calendar-help {
@@ -782,5 +827,12 @@ async function moveCalendarFocus(event: KeyboardEvent) {
   .completed-list {
     padding-inline: 16px;
   }
+}
+
+@container (max-width: 270px) {
+  .month-full { display: none; }
+  .month-short { display: inline; font-size: 14px; }
+  .month-navigation { gap: 6px; }
+  .summary-item { padding-inline: 5px; }
 }
 </style>

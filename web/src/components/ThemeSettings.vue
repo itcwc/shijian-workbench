@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { isWorkbenchTheme, saveTheme, workbenchTheme } from '../data/theme'
 
 function changeTheme(value: unknown) {
@@ -7,7 +8,7 @@ function changeTheme(value: unknown) {
   try {
     saveTheme(value)
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '主题切换失败。')
+    ElMessage.error(error instanceof Error ? error.message : t('themeError'))
   }
 }
 </script>
@@ -15,12 +16,12 @@ function changeTheme(value: unknown) {
 <template>
   <section class="theme-settings" aria-labelledby="theme-title">
     <div>
-      <h2 id="theme-title"><el-text>界面主题</el-text></h2>
-      <el-text tag="p" size="small">主题会保存在当前浏览器，并随数据备份导出。</el-text>
+      <h2 id="theme-title"><el-text>{{ t('theme') }}</el-text></h2>
+      <el-text tag="p" size="small">{{ t('themeHelp') }}</el-text>
     </div>
-    <el-radio-group :model-value="workbenchTheme" aria-label="界面主题" @update:model-value="changeTheme">
-      <el-radio-button value="light">浅色</el-radio-button>
-      <el-radio-button value="dark">暗色</el-radio-button>
+    <el-radio-group :model-value="workbenchTheme" :aria-label="t('theme')" @update:model-value="changeTheme">
+      <el-radio-button value="light">{{ t('light') }}</el-radio-button>
+      <el-radio-button value="dark">{{ t('dark') }}</el-radio-button>
     </el-radio-group>
   </section>
 </template>

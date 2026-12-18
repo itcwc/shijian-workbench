@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
-import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { t } from '../i18n'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import {
   browserNotificationStatus,
   HEALTH_REMINDERS,
@@ -15,12 +15,12 @@ const draft = reactive({
 })
 const permission = ref(browserNotificationStatus())
 const requesting = ref(false)
-const permissionLabels = {
-  default: '尚未授权浏览器通知。',
-  granted: '浏览器通知已启用。',
-  denied: '浏览器已阻止通知，可在地址栏的站点权限中改为允许。',
-  unsupported: '当前页面无法使用浏览器通知。请用 Chrome 或 Edge 打开 localhost 或 HTTPS 页面。',
-}
+const permissionLabels = computed(() => ({
+  default: t('noPermission'),
+  granted: t('granted'),
+  denied: t('blocked'),
+  unsupported: t('unsupported'),
+}))
 
 function refreshPermission() {
   permission.value = browserNotificationStatus()
@@ -39,7 +39,7 @@ async function enableNotifications() {
   try {
     permission.value = await Notification.requestPermission()
   } catch {
-    ElMessage.error('无法请求通知权限，请检查浏览器的站点权限。')
+    ElMessage.error(t('permissionError'))
   } finally {
     requesting.value = false
   }
@@ -47,92 +47,90 @@ async function enableNotifications() {
 
 function testNotification() {
   refreshPermission()
-  if (showHealthNotification('事间健康提醒', '这是一条测试通知。')) {
-    ElMessage.success('测试通知已交给浏览器')
+  if (showHealthNotification(t('testTitle'), t('testMessage'))) {
+    ElMessage.success(t('testSent'))
   } else {
-    ElMessage.error('无法发送测试通知，请检查浏览器的通知权限。')
+    ElMessage.error(t('testError'))
   }
 }
 
 function saveSettings() {
   try {
     saveHealthReminderSettings(draft)
-    ElMessage.success('健康提醒设置已保存')
+    ElMessage.success(t('saved'))
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '保存失败，请重试。')
+    ElMessage.error(error instanceof Error ? error.message : t('saveError'))
   }
 }
 </script>
 
 <template>
-  <section class="health-reminders" aria-label="健康提醒">
+  <section class="health-reminders" :aria-label="t('health')">
     <div class="notification-panel">
       <div class="notification-copy">
-        <h2><el-text size="large">桌面通知</el-text></h2>
+        <h2><el-text size="large">{{ t('notifications') }}</el-text></h2>
         <el-text tag="p" role="status">{{ permissionLabels[permission] }}</el-text>
-        <el-text tag="p" size="small">请保持事间标签页打开。后台或电脑休眠时，提醒可能延迟。</el-text>
+        <el-text tag="p" size="small">{{ t('keepOpen') }}</el-text>
       </div>
       <el-button v-if="permission === 'default'" type="primary" :loading="requesting" @click="enableNotifications">
-        启用浏览器通知
+        {{ t('enableNotifications') }}
       </el-button>
-      <el-button v-else-if="permission === 'granted'" @click="testNotification">发送测试通知</el-button>
+      <el-button v-else-if="permission === 'granted'" @click="testNotification">{{ t('test') }}</el-button>
     </div>
 
-    <el-config-provider :locale="zhCn">
-      <form class="reminder-form" @submit.prevent="saveSettings">
-        <section
-          v-for="reminder in HEALTH_REMINDERS"
-          :key="reminder.id"
-          class="reminder-card"
-          :aria-labelledby="`${reminder.id}-reminder-title`"
-        >
-          <h2 :id="`${reminder.id}-reminder-title`"><el-text>{{ reminder.label }}</el-text></h2>
+    <form class="reminder-form" @submit.prevent="saveSettings">
+      <section
+        v-for="reminder in HEALTH_REMINDERS"
+        :key="reminder.id"
+        class="reminder-card"
+        :aria-labelledby="`${reminder.id}-reminder-title`"
+      >
+        <h2 :id="`${reminder.id}-reminder-title`"><el-text>{{ reminder.label }}</el-text></h2>
 
-          <div class="reminder-fields">
-            <div class="reminder-field">
-              <el-text tag="label" :for="`${reminder.id}-start`" size="small">开始时间</el-text>
-              <el-time-picker
-                :id="`${reminder.id}-start`"
-                v-model="draft[reminder.id].start"
-                class="reminder-input"
-                format="HH:mm"
-                value-format="HH:mm"
-                :clearable="false"
-              />
-            </div>
-            <div class="reminder-field">
-              <el-text tag="label" :for="`${reminder.id}-end`" size="small">结束时间</el-text>
-              <el-time-picker
-                :id="`${reminder.id}-end`"
-                v-model="draft[reminder.id].end"
-                class="reminder-input"
-                format="HH:mm"
-                value-format="HH:mm"
-                :clearable="false"
-              />
-            </div>
-            <div class="reminder-field">
-              <el-text tag="label" :for="`${reminder.id}-interval`" size="small">间隔（分钟）</el-text>
-              <el-input-number
-                :id="`${reminder.id}-interval`"
-                v-model="draft[reminder.id].intervalMinutes"
-                class="reminder-input"
-                :min="1"
-                :max="1440"
-                step-strictly
-                controls-position="right"
-              />
-            </div>
-            <el-switch v-model="draft[reminder.id].enabled" :aria-label="reminder.label" active-text="启用" />
+        <div class="reminder-fields">
+          <div class="reminder-field">
+            <el-text tag="label" :for="`${reminder.id}-start`" size="small">{{ t('start') }}</el-text>
+            <el-time-picker
+              :id="`${reminder.id}-start`"
+              v-model="draft[reminder.id].start"
+              class="reminder-input"
+              format="HH:mm"
+              value-format="HH:mm"
+              :clearable="false"
+            />
           </div>
-        </section>
-
-        <div class="reminder-actions">
-          <el-text size="small">从开始时间起按间隔提醒。结束早于开始时，范围延续到次日。</el-text>
-          <el-button type="primary" native-type="submit">保存设置</el-button>
+          <div class="reminder-field">
+            <el-text tag="label" :for="`${reminder.id}-end`" size="small">{{ t('end') }}</el-text>
+            <el-time-picker
+              :id="`${reminder.id}-end`"
+              v-model="draft[reminder.id].end"
+              class="reminder-input"
+              format="HH:mm"
+              value-format="HH:mm"
+              :clearable="false"
+            />
+          </div>
+          <div class="reminder-field">
+            <el-text tag="label" :for="`${reminder.id}-interval`" size="small">{{ t('interval') }}</el-text>
+            <el-input-number
+              :id="`${reminder.id}-interval`"
+              v-model="draft[reminder.id].intervalMinutes"
+              class="reminder-input"
+              :min="1"
+              :max="1440"
+              step-strictly
+              controls-position="right"
+            />
+          </div>
+          <el-switch v-model="draft[reminder.id].enabled" :aria-label="reminder.label" :active-text="t('enable')" />
         </div>
-      </form>
-    </el-config-provider>
+      </section>
+
+      <div class="reminder-actions">
+        <el-text size="small">{{ t('intervalHelp') }}</el-text>
+        <el-button type="primary" native-type="submit">{{ t('saveSettings') }}</el-button>
+      </div>
+    </form>
   </section>
 </template>
 

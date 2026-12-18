@@ -1,3 +1,4 @@
+import { language, t } from '../i18n'
 import { shallowRef, watch } from 'vue'
 
 const SETTINGS_KEY = 'wb_health_reminders_v1'
@@ -5,8 +6,8 @@ const MINUTE_MS = 60_000
 const CHECK_INTERVAL_MS = 15_000
 
 export const HEALTH_REMINDERS = [
-  { id: 'water', label: '每日喝水提醒', message: '该喝水了，起来喝几口水。' },
-  { id: 'walk', label: '每日走动提醒', message: '该起身走动了，离开座位活动一会儿。' },
+  { id: 'water', get label() { return t('water') }, get message() { return t('drinkMessage') } },
+  { id: 'walk', get label() { return t('walk') }, get message() { return t('walkMessage') } },
 ] as const
 
 type ReminderId = typeof HEALTH_REMINDERS[number]['id']
@@ -57,14 +58,16 @@ export const healthReminderSettings = shallowRef(loadSettings())
 export function saveHealthReminderSettings(settings: HealthReminderSettings) {
   for (const { id, label } of HEALTH_REMINDERS) {
     if (!validReminder(settings[id])) {
-      throw new Error(`${label}的开始和结束时间须不同，间隔须为 1 到 1440 分钟的整数。`)
+      throw new Error(language.value === 'en'
+        ? `${label} needs different start and end times and a whole number of minutes from 1 to 1440.`
+        : `${label}的开始和结束时间须不同，间隔须为 1 到 1440 分钟的整数。`)
     }
   }
   const saved = { water: { ...settings.water }, walk: { ...settings.walk } }
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(saved))
   } catch {
-    throw new Error('无法保存健康提醒设置。')
+    throw new Error(t('saveHealthError'))
   }
   healthReminderSettings.value = saved
 }

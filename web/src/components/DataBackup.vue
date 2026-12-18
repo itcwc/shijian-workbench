@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { countLabel, language, t } from '../i18n'
 import { ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
 import { ref } from 'vue'
@@ -13,7 +14,7 @@ function exportBackup() {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `事间备份-${todayStr()}.json`
+  link.download = `${language.value === 'en' ? 'Shijian-backup' : '事间备份'}-${todayStr()}.json`
   document.body.append(link)
   link.click()
   link.remove()
@@ -29,18 +30,20 @@ async function importBackup(event: Event) {
   importing.value = true
   try {
     const backup = parseTaskBackup(await file.text())
-    const themeNotice = backup.theme ? '同时恢复备份中的主题。' : ''
+    const prompt = language.value === 'en'
+      ? `Replace your current ${countLabel(tasks.value.length)} with ${countLabel(backup.tasks.length)} from the backup?${backup.theme ? ' This will also restore the saved theme.' : ''}`
+      : `备份中有 ${backup.tasks.length} 项任务。导入后将替换当前的 ${tasks.value.length} 项任务。${backup.theme ? '同时恢复备份中的主题。' : ''}`
     const confirmed = await ElMessageBox.confirm(
-      `备份中有 ${backup.tasks.length} 项任务。导入后将替换当前的 ${tasks.value.length} 项任务。${themeNotice}`,
-      '导入备份',
-      { type: 'warning', confirmButtonText: '导入并替换', cancelButtonText: '取消' },
+      prompt,
+      t('importBackup'),
+      { type: 'warning', confirmButtonText: t('replace'), cancelButtonText: t('cancel') },
     ).then(() => true, () => false)
     if (!confirmed) return
 
     restoreTaskBackup(backup)
-    ElMessage.success(`已导入 ${backup.tasks.length} 项任务`)
+    ElMessage.success(language.value === 'en' ? `Imported ${countLabel(backup.tasks.length)}` : `已导入 ${backup.tasks.length} 项任务`)
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '导入失败，请重新选择备份文件。')
+    ElMessage.error(error instanceof Error ? error.message : t('importError'))
   } finally {
     importing.value = false
   }
@@ -48,21 +51,21 @@ async function importBackup(event: Event) {
 </script>
 
 <template>
-  <section class="backup-panel" aria-label="数据备份">
+  <section class="backup-panel" :aria-label="t('backup')">
     <div class="backup-row">
       <div>
-        <h2><el-text>导出备份</el-text></h2>
-        <el-text tag="p" size="small">将当前 {{ tasks.length }} 项任务和主题设置保存为 JSON 文件。</el-text>
+        <h2><el-text>{{ t('exportBackup') }}</el-text></h2>
+        <el-text tag="p" size="small">{{ language === 'en' ? `Save ${countLabel(tasks.length)} and your theme as a JSON file.` : `将当前 ${tasks.length} 项任务和主题设置保存为 JSON 文件。` }}</el-text>
       </div>
-      <el-button type="primary" @click="exportBackup">导出 JSON</el-button>
+      <el-button type="primary" @click="exportBackup">{{ t('exportJson') }}</el-button>
     </div>
 
     <div class="backup-row">
       <div>
-        <h2><el-text>导入备份</el-text></h2>
-        <el-text tag="p" size="small">选择事间导出的 JSON 文件，确认后恢复任务和备份中的主题设置。</el-text>
+        <h2><el-text>{{ t('importBackup') }}</el-text></h2>
+        <el-text tag="p" size="small">{{ t('importHelp') }}</el-text>
       </div>
-      <el-button :loading="importing" @click="fileInput?.click()">导入 JSON</el-button>
+      <el-button :loading="importing" @click="fileInput?.click()">{{ t('importJson') }}</el-button>
       <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importBackup" />
     </div>
   </section>

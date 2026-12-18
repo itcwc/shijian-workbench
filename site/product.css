@@ -17,6 +17,10 @@ h1, h2, h3, p { margin: 0; }
 .wordmark .shijian-mark { width: 36px; height: 36px; font-size: 25px; }
 .wordmark small { display: block; color: var(--sj-text-secondary); font-size: 11px; font-weight: 400; letter-spacing: 1px; }
 .main-nav { display: flex; align-items: center; gap: 32px; font-size: var(--sj-text-sm); }
+.language-link { white-space: nowrap; }
+:lang(en) .wordmark small { letter-spacing: 0; }
+html[lang="en"] .hero-description { max-width: 560px; text-wrap: balance; }
+html[lang="en"] .hero-actions { flex-wrap: wrap; }
 .main-nav > a:not(.button):hover, .text-link:hover, .site-footer a:hover { color: var(--sj-accent); }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 20px; min-height: var(--sj-control-large); padding: 12px 24px; border: 1px solid var(--sj-border-control); border-radius: var(--sj-radius-control); background: var(--sj-bg-surface); color: var(--sj-text-primary); font-size: var(--sj-text-sm); font-weight: 500; transition: background var(--sj-duration), border-color var(--sj-duration); }
 .button:hover { background: var(--sj-bg-subtle); border-color: var(--sj-accent); }
@@ -92,8 +96,9 @@ h3 { font-size: var(--sj-text-lg); font-weight: 600; line-height: 1.5; }
   .wordmark { font-size: 18px; gap: 10px; }
   .wordmark .shijian-mark { width: 32px; height: 32px; font-size: 22px; }
   .wordmark small { font-size: 10px; letter-spacing: 0; }
-  .main-nav { gap: 0; }
-  .main-nav > a:not(.button) { display: none; }
+  .main-nav { gap: 14px; }
+  .main-nav > a:not(.button, .language-link) { display: none; }
+  .language-link { font-size: 13px; }
   .main-nav .button { padding-inline: 12px; gap: 8px; font-size: 12px; }
   .hero { padding-block: 48px 32px; }
   .hero .eyebrow { font-size: 11px; letter-spacing: .5px; }
@@ -123,5 +128,16 @@ h3 { font-size: var(--sj-text-lg); font-weight: 600; line-height: 1.5; }
   .footer-row { flex-wrap: wrap; gap: 24px; padding-block: 32px; }
   .footer-row .wordmark { width: 100%; }
   .footer-projects { font-size: 12px; gap: 12px; }
+}
+@media (max-width: 740px) {
+  .main-nav > a:not(.button, .language-link) { display: none; }
+  .hero-actions { flex-wrap: wrap; }
+  .footer-row { flex-wrap: wrap; }
+}
+@media (max-width: 400px) {
+  .header-row .wordmark small { display: none; }
+  .header-row, .main-nav, .header-row .wordmark { gap: 8px; }
+  .main-nav .button { padding-inline: 9px; }
+  .preview-tabs button { padding-inline: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; } }

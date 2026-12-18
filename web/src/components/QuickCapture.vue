@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { addTask, type TaskColor } from '../data/taskStore'
 import TaskFields from './TaskFields.vue'
@@ -137,7 +138,7 @@ async function toggle(event: MouseEvent) {
 
 function submit() {
   if (!title.value.trim()) {
-    ElMessage.warning('先写个标题')
+    ElMessage.warning(t('enterTitle'))
     return
   }
   addTask(title.value, content.value.trim(), color.value)
@@ -145,7 +146,7 @@ function submit() {
   content.value = ''
   color.value = 'info'
   open.value = false
-  ElMessage.success('已记录到任务')
+  ElMessage.success(t('captured'))
 }
 </script>
 
@@ -154,7 +155,7 @@ function submit() {
     <!-- 弹出的小浮窗 -->
     <transition name="qc-pop">
       <div v-if="open" id="quick-capture-panel" class="qc-panel" :style="panelStyle">
-        <el-text tag="p" class="qc-title">快捷记录</el-text>
+        <el-text tag="p" class="qc-title">{{ t('quick') }}</el-text>
         <TaskFields
           ref="taskFields"
           v-model:title="title"
@@ -165,8 +166,8 @@ function submit() {
           @submit="submit"
         />
         <div class="qc-foot">
-          <el-button size="small" @click="open = false">取消</el-button>
-          <el-button size="small" type="primary" @click="submit">创建任务</el-button>
+          <el-button size="small" @click="open = false">{{ t('cancel') }}</el-button>
+          <el-button size="small" type="primary" @click="submit">{{ t('create') }}</el-button>
         </div>
       </div>
     </transition>
@@ -181,8 +182,8 @@ function submit() {
       :data-edge="dragPosition ? undefined : placement?.edge"
       :aria-expanded="open"
       :aria-controls="open ? 'quick-capture-panel' : undefined"
-      aria-label="快捷记录任务"
-      title="快捷记录任务"
+      :aria-label="t('quickTitle')"
+      :title="t('quickTitle')"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"

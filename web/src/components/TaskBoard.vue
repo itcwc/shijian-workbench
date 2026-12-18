@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import { Pin } from 'lucide-vue-next'
-import { addTask as createTask, colorHex, tasks, toggleTaskDone, type Task, type TaskColor } from '../data/taskStore'
+import { addTask as createTask, colorHex, displayText, tasks, toggleTaskDone, type Task, type TaskColor } from '../data/taskStore'
 import TaskColorFilter from './TaskColorFilter.vue'
 import TaskFields from './TaskFields.vue'
 
@@ -17,8 +18,8 @@ const keyword = computed(() => search.value.trim().toLowerCase())
 
 const availableTasks = computed(() => tasks.value.filter((task) => {
   if (props.filter !== 'all' && task.done !== (props.filter === 'done')) return false
-  return !keyword.value || task.title.toLowerCase().includes(keyword.value) ||
-    task.content.toLowerCase().includes(keyword.value)
+  const text = displayText(task)
+  return !keyword.value || text.title.toLowerCase().includes(keyword.value) || text.content.toLowerCase().includes(keyword.value)
 }))
 
 const filteredTasks = computed(() => {
@@ -51,7 +52,7 @@ function openAdd() {
 }
 
 function openDetail(task: Task) {
-  taskForm.value = { id: task.id, title: task.title, content: task.content, color: task.color }
+  taskForm.value = { id: task.id, title: displayText(task).title, content: displayText(task).content, color: task.color }
   taskDialogVisible.value = true
 }
 
@@ -60,17 +61,20 @@ function saveTaskForm() {
   if (id) {
     const task = tasks.value.find((item) => item.id === id)
     if (task) {
-      task.title = title.trim() || task.title
-      task.content = content
+      const displayed = displayText(task)
+      if (title.trim() !== displayed.title || content !== displayed.content) {
+        task.title = title.trim() || displayed.title
+        task.content = content
+      }
       task.color = color
     }
   } else {
     if (!title.trim()) {
-      ElMessage.warning('先写个标题')
+      ElMessage.warning(t('enterTitle'))
       return
     }
     createTask(title, content, color)
-    ElMessage.success('已添加任务')
+    ElMessage.success(t('added'))
   }
   taskDialogVisible.value = false
 }
@@ -79,7 +83,7 @@ function saveTaskForm() {
 const menu = ref({ visible: false, x: 0, y: 0, task: null as Task | null })
 
 function onContextMenu(e: MouseEvent, task: Task) {
-  const w = 140
+  const w = 160
   const h = 92
   menu.value = {
     visible: true,
@@ -203,6 +207,8 @@ let suppressClickFlag = false
 
 function onPointerDown(e: PointerEvent, task: Task) {
   if (e.pointerType === 'mouse' && e.button !== 0) return
+  // On touch screens, drag by the title and swipe the body to scroll the list.
+  if (e.pointerType === 'touch' && !(e.target as Element).closest('.card-top')) return
   if (task.pinned) return // 图钉固定的任务不可拖动
   pending = { task, x: e.clientX, y: e.clientY }
   window.addEventListener('pointermove', onPointerMove, { passive: false })
@@ -304,15 +310,15 @@ function onCardClick(task: Task) {
         v-model="search"
         class="search-input"
         :prefix-icon="Search"
-        placeholder="搜索任务标题或内容"
-        aria-label="搜索任务"
+        :placeholder="t('searchHint')"
+        :aria-label="t('search')"
         clearable
       />
-      <TaskColorFilter v-model="selectedColors" :items="availableTasks" placeholder="筛选颜色" />
+      <TaskColorFilter v-model="selectedColors" :items="availableTasks" :placeholder="t('filter')" />
       <el-button type="primary" @click="openAdd">
-        <el-icon><Plus /></el-icon><span>添加</span>
+        <el-icon><Plus /></el-icon><span>{{ t('add') }}</span>
       </el-button>
-      <span class="ctx-tip">拖动排序 · 右键完成/删除 · 点击查看</span>
+      <span class="ctx-tip">{{ t('boardHint') }}</span>
     </div>
 
     <!-- 卡片网格 -->
@@ -333,7 +339,7 @@ function onCardClick(task: Task) {
             <button
               class="pin-btn"
               :class="{ 'is-pinned': item.task.pinned }"
-              :title="item.task.pinned ? '取消固定' : '固定（固定后不可拖动）'"
+              :title="item.task.pinned ? t('unpin') : t('pin')"
               @pointerdown.stop
               @click.stop="togglePin(item.task.id)"
             >
@@ -342,9 +348,9 @@ function onCardClick(task: Task) {
             <div class="card-body">
               <div class="card-top">
                 <span class="color-dot" :style="{ background: colorHex(item.task.color) }" />
-                <span class="card-title" :title="item.task.title">{{ item.task.title }}</span>
+                <span class="card-title" :title="displayText(item.task).title">{{ displayText(item.task).title }}</span>
               </div>
-              <div v-if="item.task.content" class="card-content">{{ item.task.content }}</div>
+              <div v-if="displayText(item.task).content" class="card-content">{{ displayText(item.task).content }}</div>
             </div>
           </template>
         </div>
@@ -352,7 +358,7 @@ function onCardClick(task: Task) {
 
       <el-empty
         v-if="!dragging && filteredTasks.length === 0"
-        :description="keyword || selectedColors.length ? '没有匹配的任务' : '这里还没有任务'"
+        :description="keyword || selectedColors.length ? t('noMatch') : t('noTasks')"
         class="board-empty"
       />
     </div>
@@ -360,14 +366,14 @@ function onCardClick(task: Task) {
     <!-- 拖拽浮层 -->
     <div v-if="dragging" class="drag-ghost" :style="ghostStyle">
       <div class="card-top">
-        <span class="card-title">{{ dragging.task.title }}</span>
+        <span class="card-title">{{ displayText(dragging.task).title }}</span>
       </div>
     </div>
 
     <el-dialog
       v-model="taskDialogVisible"
       class="task-detail-dialog"
-      :title="taskForm.id ? '任务详情' : '添加任务'"
+      :title="taskForm.id ? t('detail') : t('newTask')"
       width="min(720px, calc(100vw - 32px))"
       align-center
       @opened="taskFields?.focusTitle()"
@@ -381,8 +387,8 @@ function onCardClick(task: Task) {
         @submit="saveTaskForm"
       />
       <template #footer>
-        <el-button @click="taskDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveTaskForm">{{ taskForm.id ? '保存' : '添加任务' }}</el-button>
+        <el-button @click="taskDialogVisible = false">{{ t('cancel') }}</el-button>
+        <el-button type="primary" @click="saveTaskForm">{{ taskForm.id ? t('save') : t('newTask') }}</el-button>
       </template>
     </el-dialog>
 
@@ -400,9 +406,9 @@ function onCardClick(task: Task) {
           @click.stop
         >
           <button class="ctx-item" @click="onToggleDone">
-            {{ menu.task?.done ? '标记为未完成' : '标记完成' }}
+            {{ menu.task?.done ? t('reopen') : t('complete') }}
           </button>
-          <button class="ctx-item is-danger" @click="onRemove">删除</button>
+          <button class="ctx-item is-danger" @click="onRemove">{{ t('remove') }}</button>
         </div>
       </div>
     </Teleport>
@@ -415,6 +421,7 @@ function onCardClick(task: Task) {
 }
 
 .board {
+  container-type: inline-size;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -453,6 +460,21 @@ function onCardClick(task: Task) {
   align-content: start;
   align-items: start;
 }
+@container (max-width: 980px) {
+  .task-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-width: 760px) {
+  .task-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .search-input { width: 100%; }
+  .ctx-tip { display: none; }
+}
+@container (max-width: 570px) {
+  .task-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board-head .task-color-filter { flex: 1; min-width: 0; }
+}
+@container (max-width: 390px) {
+  .task-grid { grid-template-columns: 1fr; }
+}
 
 .task-card {
   position: relative;
@@ -460,14 +482,15 @@ function onCardClick(task: Task) {
   border: 1px solid var(--el-border-color-light);
   border-radius: 12px;
   padding: 16px 18px;
+  width: 100%;
   min-width: 0;
-  min-height: 0;
+  min-height: 144px;
   aspect-ratio: 85.6 / 54;
   display: flex;
   flex-direction: column;
   cursor: grab;
   user-select: none;
-  touch-action: none;
+  touch-action: pan-y;
   box-shadow: 0 1px 3px rgba(31, 58, 95, 0.05);
   transition: box-shadow 0.18s, border-color 0.18s;
 }
@@ -491,13 +514,15 @@ function onCardClick(task: Task) {
 }
 
 .card-body {
+  container: task-body / size;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
 }
 .card-top {
+  touch-action: none;
   display: flex;
   flex-shrink: 0;
   align-items: flex-start;
@@ -509,6 +534,12 @@ function onCardClick(task: Task) {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+}
+.card-body .card-title, .card-content {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .card-title {
   flex: 1;
@@ -524,12 +555,14 @@ function onCardClick(task: Task) {
   flex: 0 1 auto;
   min-height: 0;
   margin-top: 12px;
-  overflow: hidden;
   font-size: 13px;
   line-height: 1.7;
   color: var(--el-text-color-regular);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+@container task-body (min-height: 150px) {
+  .card-content { -webkit-line-clamp: 4; }
 }
 /* 图钉：半入侵卡片左上角，圆形钉头一半露在卡片顶边外 */
 .pin-btn {
@@ -607,7 +640,7 @@ function onCardClick(task: Task) {
 }
 .ctx-menu {
   position: fixed;
-  min-width: 132px;
+  min-width: 152px;
   padding: 6px;
   background: var(--el-bg-color-overlay);
   border: 1px solid var(--el-border-color-light);

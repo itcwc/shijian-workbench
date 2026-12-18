@@ -1,13 +1,11 @@
-# 真实 App 界面截图
+# 工作台截图
 
-本目录展示还原至改造前版本的实际 App，不包含此前已撤销的视觉改造。
+中英文官网分别使用对应语言的实际 Web 工作台截图。使用单独的浏览器配置和内置示例任务，无需读取个人数据。
 
-- 来源：本地完整站点预览 `http://127.0.0.1:5181/app/`。
-- 数据：该独立预览地址中的内置示例任务，不读取日常使用地址的数据。
-- 尺寸：1440 × 1000。
-- 文件：`tasks-desktop.jpg`、`review-desktop.jpg`、`reminders-desktop.jpg`。
-- 日期：2026-11-25；复盘月份与示例日期由实际应用生成。
+| 页面 | 简体中文 | English |
+| --- | --- | --- |
+| 任务 | `tasks-desktop.jpg` | `tasks-desktop-en.jpg` |
+| 月历复盘 | `review-desktop.jpg` | `review-desktop-en.jpg` |
+| 日常提醒 | `reminders-desktop.jpg` | `reminders-desktop-en.jpg` |
 
-宣传页在手机上按比例展示同一张真实桌面截图，可点击打开大图。App 移动端改造及计划任务调整暂缓，不制作与实际功能不符的移动界面。
-
-更新时，在独立预览地址打开实际 App，使用内置示例数据，关闭弹层与悬停提示，分别截取任务管理、复盘和健康提醒。随后运行 `npm run build:site` 复制资源。
+更新时运行 `npm run build` 和 `npm run preview:site`，分别打开 `/app/?lang=zh-CN` 和 `/app/?lang=en`。用浅色主题、1440 × 1000 的视口截图。复盘页打开「显示示例」，日期由应用生成。关闭弹层，移开鼠标，确保没有悬停提示。完成后运行 `npm run build:site` 同步到预览目录。

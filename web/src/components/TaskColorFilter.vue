@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed } from 'vue'
 import { TASK_COLORS, type Task, type TaskColor } from '../data/taskStore'
 
@@ -20,7 +21,7 @@ const counts = computed(() => {
   <el-select
     v-model="selected"
     class="task-color-filter"
-    aria-label="筛选任务颜色"
+    :aria-label="t('filterColors')"
     :placeholder="placeholder"
     :size="size"
     multiple
@@ -29,7 +30,7 @@ const counts = computed(() => {
   >
     <template #header>
       <div class="filter-total">
-        <el-text size="small">全部</el-text>
+        <el-text size="small">{{ t('all') }}</el-text>
         <el-text class="filter-count" size="small">{{ items.length }}</el-text>
       </div>
     </template>

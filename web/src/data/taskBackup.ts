@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { fmt, isTaskColor, restoreTasks, type Task } from './taskStore'
 import { isWorkbenchTheme, saveTheme, workbenchTheme, type WorkbenchTheme } from './theme'
 
@@ -45,24 +46,24 @@ export function parseTaskBackup(json: string): TaskBackupData {
   try {
     backup = JSON.parse(json)
   } catch {
-    throw new Error('文件不是有效的 JSON。')
+    throw new Error(t('jsonError'))
   }
 
   if (!isRecord(backup) || backup.format !== BACKUP_FORMAT || !Array.isArray(backup.tasks)) {
-    throw new Error('请选择事间导出的备份文件。')
+    throw new Error(t('backupError'))
   }
   if (backup.version !== BACKUP_VERSION) {
-    throw new Error('当前版本的事间无法读取这个备份文件。')
+    throw new Error(t('versionError'))
   }
   const items: unknown[] = backup.tasks
   if (!items.every(isBackupTask)) {
-    throw new Error('备份中有任务字段缺失或格式错误。')
+    throw new Error(t('fieldError'))
   }
   if (new Set(items.map((task) => task.id)).size !== items.length) {
-    throw new Error('备份中有重复的任务 ID。')
+    throw new Error(t('duplicateError'))
   }
   if (backup.theme !== undefined && !isWorkbenchTheme(backup.theme)) {
-    throw new Error('备份中的主题设置无效。')
+    throw new Error(t('backupThemeError'))
   }
   return { tasks: items, theme: backup.theme }
 }

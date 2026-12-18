@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import type { InputInstance } from 'element-plus'
 import { ref, useId } from 'vue'
 import type { TaskColor } from '../data/taskStore'
@@ -18,24 +19,24 @@ defineExpose({ focusTitle: () => titleInput.value?.focus() })
 <template>
   <div class="task-fields">
     <div class="task-field">
-      <el-text tag="label" :for="`${id}-title`" size="small">标题</el-text>
+      <el-text tag="label" :for="`${id}-title`" size="small">{{ t('title') }}</el-text>
       <el-input
         :id="`${id}-title`"
         ref="titleInput"
         v-model="title"
-        placeholder="任务标题"
+        :placeholder="t('taskTitle')"
         @keyup.enter="emit('submit')"
       />
     </div>
     <div class="task-field">
-      <el-text tag="label" :for="`${id}-content`" size="small">内容</el-text>
+      <el-text tag="label" :for="`${id}-content`" size="small">{{ t('content') }}</el-text>
       <el-input
         :id="`${id}-content`"
         v-model="content"
         type="textarea"
         :rows="rows"
         :resize="resize"
-        placeholder="补充任务内容（可选）"
+        :placeholder="t('taskContent')"
       />
     </div>
     <TaskColorPicker v-model="color" show-label />

@@ -1,3 +1,4 @@
+import { language, t } from '../i18n'
 import { ref, watch } from 'vue'
 
 /** 任务数据层：只做任务记录（标题 + 内容 + 完成），localStorage 持久化 */
@@ -23,11 +24,11 @@ const CALENDAR_EXAMPLES_KEY = 'wb_calendar_examples_v1'
 /** 任务颜色：使用 Element Plus 语义色 */
 export type TaskColor = 'success' | 'warning' | 'danger' | 'primary' | 'info'
 export const TASK_COLORS: { name: TaskColor; hex: string; label: string; shortLabel: string }[] = [
-  { name: 'success', hex: '#67C23A', label: '绿色 Success', shortLabel: '绿色' },
-  { name: 'warning', hex: '#E6A23C', label: '橙色 Warning', shortLabel: '橙色' },
-  { name: 'danger', hex: '#F56C6C', label: '红色 Danger', shortLabel: '红色' },
-  { name: 'primary', hex: '#409EFF', label: 'Element Plus 蓝', shortLabel: '蓝色' },
-  { name: 'info', hex: '#909399', label: '灰色 Info', shortLabel: '灰色' },
+  { name: 'success', hex: '#67C23A', get label() { return t('green') }, get shortLabel() { return this.label } },
+  { name: 'warning', hex: '#E6A23C', get label() { return t('orange') }, get shortLabel() { return this.label } },
+  { name: 'danger', hex: '#F56C6C', get label() { return t('red') }, get shortLabel() { return this.label } },
+  { name: 'primary', hex: '#409EFF', get label() { return t('blue') }, get shortLabel() { return this.label } },
+  { name: 'info', hex: '#909399', get label() { return t('gray') }, get shortLabel() { return this.label } },
 ]
 
 export function isTaskColor(value: unknown): value is TaskColor {
@@ -48,31 +49,73 @@ export function todayStr() {
   return fmt(new Date())
 }
 
+type TaskText = Pick<Task, 'title' | 'content'>
+const examples: Record<string, [TaskText, TaskText]> = {
+  t1: [
+    { title: '把 Q3 增长方案的结论页写完', content: '结论页分三块：\n1. 核心指标达成情况\n2. 增长驱动因素分析\n3. 下一步建议\n\n6 月渠道口径数据找数据组确认。' },
+    { title: 'Finish the Q3 growth report', content: 'Summarize the quarter in three parts:\n1. Results against targets\n2. What drove growth\n3. Recommended next steps\n\nCheck the June figures with the data team.' },
+  ],
+  t2: [
+    { title: '和设计过一遍首页改版稿', content: '' },
+    { title: 'Review the homepage design', content: '' },
+  ],
+  t3: [
+    { title: '整理下半年个人学习清单', content: '方向：前端工程化、数据可视化、英语。' },
+    { title: 'Plan my next courses', content: 'Topics to explore: web development, data visualization and English.' },
+  ],
+  t4: [
+    { title: '预约体检', content: '' },
+    { title: 'Book a checkup', content: '' },
+  ],
+  t5: [
+    { title: '周会材料发群里', content: '' },
+    { title: 'Share the weekly brief', content: '' },
+  ],
+  calendar_demo_1: [
+    { title: '【示例】整理复盘笔记', content: '记录本月的关键进展和下月要改进的一件事。' },
+    { title: '[Example] Write a monthly review', content: 'Note the biggest win this month and one change for next month.' },
+  ],
+  calendar_demo_2: [
+    { title: '【示例】发出项目更新', content: '同步当前进度、待确认事项和下一步安排。' },
+    { title: '[Example] Send a project update', content: 'Share progress, open questions and next steps.' },
+  ],
+  calendar_demo_3: [
+    { title: '【示例】修复表单校验问题', content: '检查空值提交和错误提示，验证修复结果。' },
+    { title: '[Example] Fix form validation', content: 'Check empty submissions and error messages, then test the fix.' },
+  ],
+  calendar_demo_4: [
+    { title: '【示例】核对活动物料', content: '逐项检查文案、配图和发布链接。' },
+    { title: '[Example] Review campaign assets', content: 'Check the copy, images and links before launch.' },
+  ],
+  calendar_demo_5: [
+    { title: '【示例】归档会议纪要', content: '整理决议和待办，按主题归档。' },
+    { title: '[Example] File meeting notes', content: 'Sort decisions and next steps by topic.' },
+  ],
+  calendar_demo_6: [
+    { title: '【示例】更新项目清单', content: '补齐负责人、交付物和当前状态。' },
+    { title: '[Example] Update the project list', content: 'Check owners, deliverables and current status.' },
+  ],
+}
+
+function exampleText(id: string) {
+  return examples[id][language.value === 'en' ? 1 : 0]
+}
+
+// Translate only untouched built-in text. Never rewrite stored or edited tasks on a language change.
+export function displayText(task: Task): TaskText {
+  const original = Object.prototype.hasOwnProperty.call(examples, task.id) && examples[task.id]
+  return original && original.some(({ title, content }) => title === task.title && content === task.content)
+    ? exampleText(task.id) : task
+}
+
 export function seedTasks(): Task[] {
-  const t = todayStr()
-  return [
-    {
-      id: 't1',
-      title: '把 Q3 增长方案的结论页写完',
-      content: '结论页分三块：\n1. 核心指标达成情况\n2. 增长驱动因素分析\n3. 下一步建议\n\n6 月渠道口径数据找数据组确认。',
-      done: false,
-      pinned: false,
-      color: 'danger',
-      createdAt: t,
-    },
-    { id: 't2', title: '和设计过一遍首页改版稿', content: '', done: false, pinned: false, color: 'warning', createdAt: t },
-    {
-      id: 't3',
-      title: '整理下半年个人学习清单',
-      content: '方向：前端工程化、数据可视化、英语。',
-      done: false,
-      pinned: false,
-      color: 'success',
-      createdAt: t,
-    },
-    { id: 't4', title: '预约体检', content: '', done: false, pinned: false, color: 'info', createdAt: t },
-    { id: 't5', title: '周会材料发群里', content: '', done: true, completedOn: t, pinned: false, color: 'info', createdAt: t },
-  ]
+  const today = todayStr()
+  const colors: TaskColor[] = ['danger', 'warning', 'success', 'info', 'info']
+  return colors.map((color, index) => {
+    const id = 't' + (index + 1)
+    const done = id === 't5'
+    return { id, ...exampleText(id), done, completedOn: done ? today : undefined, pinned: false, color, createdAt: today }
+  })
 }
 
 /** 读取任务：兼容旧版字段（priority/due/project/postponed 直接丢弃），空数组不复活种子 */
@@ -104,22 +147,16 @@ export function loadTasks(): Task[] {
 
 function calendarExamples(): Task[] {
   const today = new Date()
-  const examples: { daysAgo: number; title: string; content: string; color: TaskColor }[] = [
-    { daysAgo: 0, title: '整理复盘笔记', content: '记录本月的关键进展和下月要改进的一件事。', color: 'primary' },
-    { daysAgo: 0, title: '发出项目更新', content: '同步当前进度、待确认事项和下一步安排。', color: 'success' },
-    { daysAgo: 0, title: '修复表单校验问题', content: '检查空值提交和错误提示，验证修复结果。', color: 'danger' },
-    { daysAgo: 2, title: '核对活动物料', content: '逐项检查文案、配图和发布链接。', color: 'warning' },
-    { daysAgo: 5, title: '归档会议纪要', content: '整理决议和待办，按主题归档。', color: 'info' },
-    { daysAgo: 8, title: '更新项目清单', content: '补齐负责人、交付物和当前状态。', color: 'primary' },
+  const entries: [number, TaskColor][] = [
+    [0, 'primary'], [0, 'success'], [0, 'danger'], [2, 'warning'], [5, 'info'], [8, 'primary'],
   ]
-
-  return examples.map(({ daysAgo, title, content, color }, index) => {
+  return entries.map(([daysAgo, color], index) => {
+    const id = 'calendar_demo_' + (index + 1)
     const day = Math.max(1, today.getDate() - daysAgo)
     const completedOn = fmt(new Date(today.getFullYear(), today.getMonth(), day))
     return {
-      id: `calendar_demo_${index + 1}`,
-      title: `【示例】${title}`,
-      content,
+      id,
+      ...exampleText(id),
       done: true,
       completedOn,
       pinned: false,
@@ -168,7 +205,7 @@ export function restoreTasks(restoredTasks: Task[]) {
     localStorage.setItem(CALENDAR_EXAMPLES_KEY, '1')
     saveTasks(restoredTasks)
   } catch {
-    throw new Error('写入浏览器存储失败，任务未导入。')
+    throw new Error(t('storageError'))
   }
   tasks.value = restoredTasks
 }

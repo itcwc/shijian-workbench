@@ -21,7 +21,8 @@ export default defineConfig({
       server.middlewares.use((request, response, next) => {
         const pathname = request.url?.split('?')[0]
         if (pathname !== '/app/' && pathname !== '/app') return next()
-        response.writeHead(302, { Location: 'http://127.0.0.1:5188/' })
+        const query = new URL(request.url, 'http://127.0.0.1').search
+        response.writeHead(302, { Location: 'http://127.0.0.1:5188/' + query })
         response.end()
       })
     },

@@ -1,6 +1,8 @@
 // Each key has the same Simplified Chinese and English slots.
 export const messages = {
   appName: ['事间', 'Shijian'],
+  website: ['官网', 'Website'],
+  visitWebsite: ['访问官网', 'Visit website'],
   appDescription: ['事间是一个本地优先的个人工作台，用来整理任务、回顾进度和设置日常提醒。', 'Organize tasks, review completed work and set daily reminders. Your data stays in this browser.'],
   workspace: ['工作台', 'Workspace'],
   tasks: ['任务管理', 'Tasks'],

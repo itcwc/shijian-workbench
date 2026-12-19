@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import en from 'element-plus/es/locale/lang/en'
+import { ExternalLink } from 'lucide-vue-next'
 import { countLabel, language, switchLanguage, t } from './i18n'
 import TaskBoard from './components/TaskBoard.vue'
 import QuickCapture from './components/QuickCapture.vue'
@@ -134,6 +135,17 @@ function selectSecond(index: number) {
           <el-breadcrumb-item>{{ t(currentSecond.label) }}</el-breadcrumb-item>
           <el-breadcrumb-item v-if="currentThird">{{ t(currentThird) }}</el-breadcrumb-item>
         </el-breadcrumb>
+        <a
+          class="website-link"
+          :href="language === 'en' ? 'https://itcwc.github.io/shijian-workbench/en/' : 'https://itcwc.github.io/shijian-workbench/'"
+          target="_blank"
+          rel="noopener noreferrer"
+          :aria-label="t('visitWebsite')"
+          :title="t('visitWebsite')"
+        >
+          <span>{{ t('website') }}</span>
+          <ExternalLink :size="14" :stroke-width="1.7" aria-hidden="true" />
+        </a>
         <button class="language-switch" :lang="language === 'en' ? 'zh-CN' : 'en'" @click="switchLanguage">
           {{ language === 'en' ? '中文' : 'English' }}
         </button>

@@ -246,8 +246,19 @@ body {
 .crumb {
   font-size: 13px;
 }
-.language-switch {
+.website-link {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px;
+  text-decoration: none;
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+}
+.website-link:hover { color: var(--el-color-primary); }
+.language-switch {
+  margin-left: 8px;
   padding: 6px 10px;
   color: var(--el-text-color-regular);
   background: var(--el-bg-color);
@@ -398,4 +409,10 @@ body {
   .tab-count { font-size: 12px; padding-inline: 6px; }
   .crumb .el-breadcrumb__item:not(:last-child) { display: none; }
   .first-foot { display: none; }
+}
+
+@media (max-width: 359px) {
+  .website-link span { display: none; }
+  .language-switch { margin-left: 4px; }
+  .crumb { min-width: 0; }
 }

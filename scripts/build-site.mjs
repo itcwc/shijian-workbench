@@ -12,5 +12,6 @@ await Promise.all([
   ...['brand.css', 'shijian-icon.svg'].map((filename) =>
     copyFile(join(root, 'packages', 'brand', filename), join(output, filename))),
   cp(join(root, 'site', 'screenshots'), join(output, 'screenshots'), { recursive: true }),
+  cp(join(root, 'site', 'zh'), join(output, 'zh'), { recursive: true }),
   cp(join(root, 'site', 'en'), join(output, 'en'), { recursive: true }),
 ])

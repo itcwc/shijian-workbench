@@ -139,7 +139,7 @@ function selectSecond(index: number) {
         </el-breadcrumb>
         <a
           class="website-link"
-          :href="language === 'en' ? 'https://itcwc.github.io/shijian-workbench/en/' : 'https://itcwc.github.io/shijian-workbench/'"
+          :href="language === 'en' ? 'https://itcwc.github.io/shijian-workbench/' : 'https://itcwc.github.io/shijian-workbench/zh/'"
           target="_blank"
           rel="noopener noreferrer"
           :aria-label="t('visitWebsite')"

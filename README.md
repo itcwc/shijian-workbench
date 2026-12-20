@@ -2,7 +2,7 @@
 
 事间是一个本地优先的个人工作台。用它随手记下待办，在月历里回顾做完的事，也给喝水和走动留一点时间。
 
-[产品介绍](https://itcwc.github.io/shijian-workbench/) · [打开网页版](https://itcwc.github.io/shijian-workbench/app/?lang=zh-CN) · [English website](https://itcwc.github.io/shijian-workbench/en/) · [Open web app](https://itcwc.github.io/shijian-workbench/app/?lang=en)
+[English website](https://itcwc.github.io/shijian-workbench/) · [中文产品介绍](https://itcwc.github.io/shijian-workbench/zh/) · [Open web app](https://itcwc.github.io/shijian-workbench/app/?lang=en) · [打开网页版](https://itcwc.github.io/shijian-workbench/app/?lang=zh-CN)
 
 从官网打开工作台时沿用当前页面的语言。直接打开工作台时优先使用上次选择的语言，首次访问默认使用英文。右上角或「系统设置 → 基础设置 → 语言设置」可以随时切换中英文，已有任务内容保持原文。
 

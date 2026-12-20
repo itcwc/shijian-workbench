@@ -10,6 +10,7 @@ import ReviewCalendar from './components/ReviewCalendar.vue'
 import DataBackup from './components/DataBackup.vue'
 import HealthReminders from './components/HealthReminders.vue'
 import ThemeSettings from './components/ThemeSettings.vue'
+import LanguageSettings from './components/LanguageSettings.vue'
 import { startHealthReminderScheduler } from './data/healthReminders'
 
 // Menu identifiers are independent of the interface language.
@@ -27,7 +28,7 @@ const menus = [
   },
   {
     label: 'settings', icon: 'Setting',
-    seconds: [{ label: 'general', icon: 'Tools', thirds: ['backup', 'appearance'] }],
+    seconds: [{ label: 'general', icon: 'Tools', thirds: ['backup', 'appearance', 'language'] }],
   },
 ] as const
 
@@ -46,6 +47,7 @@ const isReview = computed(() => currentSecond.value.label === 'review')
 const isHealthReminders = computed(() => currentSecond.value.label === 'health')
 const isDataBackup = computed(() => currentThird.value === 'backup')
 const isThemeSettings = computed(() => currentThird.value === 'appearance')
+const isLanguageSettings = computed(() => currentThird.value === 'language')
 
 let stopHealthReminderScheduler: (() => void) | undefined
 onMounted(() => { stopHealthReminderScheduler = startHealthReminderScheduler() })
@@ -175,6 +177,7 @@ function selectSecond(index: number) {
         <HealthReminders v-else-if="isHealthReminders" />
         <DataBackup v-else-if="isDataBackup" />
         <ThemeSettings v-else-if="isThemeSettings" />
+        <LanguageSettings v-else-if="isLanguageSettings" />
       </section>
     </main>
 

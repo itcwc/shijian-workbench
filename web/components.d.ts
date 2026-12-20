@@ -34,6 +34,7 @@ declare module 'vue' {
     ElTimePicker: typeof import('element-plus/es')['ElTimePicker']
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
     HealthReminders: typeof import('./src/components/HealthReminders.vue')['default']
+    LanguageSettings: typeof import('./src/components/LanguageSettings.vue')['default']
     QuickCapture: typeof import('./src/components/QuickCapture.vue')['default']
     ReviewCalendar: typeof import('./src/components/ReviewCalendar.vue')['default']
     TaskBoard: typeof import('./src/components/TaskBoard.vue')['default']

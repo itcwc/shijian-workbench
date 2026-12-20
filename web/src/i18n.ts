@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue'
 import { messages } from './messages'
 
-type Language = 'zh-CN' | 'en'
+export type Language = 'zh-CN' | 'en'
 const preference = 'shijian.language'
 
 function normalize(value: string | null): Language | undefined {
@@ -16,7 +16,9 @@ function initialLanguage(): Language {
     const saved = normalize(localStorage.getItem(preference))
     if (saved) return saved
   } catch { /* A private window may disable storage. */ }
-  return navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en'
+  // English is the default for a new browser. A user can still choose
+  // Simplified Chinese from Settings, and that choice is remembered above.
+  return 'en'
 }
 
 export const language = ref<Language>(initialLanguage())
@@ -33,9 +35,13 @@ export function countLabel(count: number, type: 'task' | 'day' | 'example' = 'ta
 }
 
 export function switchLanguage() {
-  language.value = language.value === 'en' ? 'zh-CN' : 'en'
+  setLanguage(language.value === 'en' ? 'zh-CN' : 'en')
+}
+
+export function setLanguage(next: Language) {
+  language.value = next
   const url = new URL(location.href)
-  url.searchParams.set('lang', language.value)
+  url.searchParams.set('lang', next)
   history.replaceState(history.state, '', url)
 }
 

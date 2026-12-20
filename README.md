@@ -4,7 +4,7 @@
 
 [产品介绍](https://itcwc.github.io/shijian-workbench/) · [打开网页版](https://itcwc.github.io/shijian-workbench/app/?lang=zh-CN) · [English website](https://itcwc.github.io/shijian-workbench/en/) · [Open web app](https://itcwc.github.io/shijian-workbench/app/?lang=en)
 
-从官网打开工作台时沿用当前页面的语言。直接打开工作台时优先使用上次选择的语言，首次访问跟随浏览器。右上角可以随时切换中英文，已有任务内容保持原文。
+从官网打开工作台时沿用当前页面的语言。直接打开工作台时优先使用上次选择的语言，首次访问默认使用英文。右上角或「系统设置 → 基础设置 → 语言设置」可以随时切换中英文，已有任务内容保持原文。
 
 ## 功能
 

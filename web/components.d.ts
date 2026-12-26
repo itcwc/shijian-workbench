@@ -33,6 +33,7 @@ declare module 'vue' {
     ElText: typeof import('element-plus/es')['ElText']
     ElTimePicker: typeof import('element-plus/es')['ElTimePicker']
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
+    FileTransfer: typeof import('./src/components/FileTransfer.vue')['default']
     HealthReminders: typeof import('./src/components/HealthReminders.vue')['default']
     LanguageSettings: typeof import('./src/components/LanguageSettings.vue')['default']
     QuickCapture: typeof import('./src/components/QuickCapture.vue')['default']

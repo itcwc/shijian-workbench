@@ -1,6 +1,7 @@
 node_modules/
 dist/
 /product-site/
+/desktop/release/
 *.tsbuildinfo
 .env
 .env.*

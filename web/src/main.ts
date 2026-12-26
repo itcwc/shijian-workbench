@@ -2,6 +2,7 @@ import { createApp, watch } from 'vue'
 import {
   Bell,
   Close,
+  Connection,
   Expand,
   Fold,
   House,
@@ -29,6 +30,7 @@ watch(workbenchTheme, (theme) => {
 const icons = {
   Bell,
   Close,
+  Connection,
   Expand,
   Fold,
   House,

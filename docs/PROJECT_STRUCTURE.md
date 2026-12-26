@@ -8,27 +8,32 @@
 | --- | --- |
 | `web/` | 实际 Vue 工作台、业务组件、数据模块、工作台样式及配置 |
 | `site/` | 宣传页内容、专用 Tokens、布局、截图和开发预览配置 |
-| `desktop/` | 桌面客户端预留，目前仅有说明文件 |
+| `desktop/` | Windows 桌面窗口、NSIS 安装包配置和局域网互传服务 |
 | `mobile/` | 移动客户端预留，目前仅有说明文件 |
 | `packages/brand/` | 共享品牌样式 `brand.css` 与图标 `shijian-icon.svg` |
-| `scripts/` | 宣传页静态构建与完整站点组装 |
+| `scripts/` | 宣传页静态构建、完整站点组装与本地服务入口 |
+| `tests/` | ZIP 打包与本地服务测试 |
 | `docs/` | 设计、交付与结构说明 |
 
-根目录保留一份 `package.json` 和 `package-lock.json`，不增加工作区包、框架或依赖。后续客户端落地后，再按实际复用需求提取业务模块。
+根目录管理 Web 和宣传页依赖。桌面端在 `desktop/` 单独管理 Electron 与安装包工具的依赖和锁文件。构建 GitHub Pages 或启动浏览器本地服务时无需安装桌面端依赖。
 
 ## 依赖边界
 
 - 宣传页和工作台分别使用 `packages/brand/`，宣传页不读取 `web/src/`。
 - Web 通过 `web/src/main.ts` 导入共享品牌样式；两端 Vite 的公共资源目录指向 `packages/brand/`，图标访问路径仍为 `shijian-icon.svg`。
 - 宣传页通过自身 `tokens.css` 和 `product.css` 定义主题；工作台继续使用原有 `web/src/styles.css` 及主题模块。
-- 工作台业务组件与数据模块保持原内容；仅入口中的品牌样式导入路径调整。
-- 桌面与移动端不复制 Web 业务代码，不在本次目录整理中实现新功能。
+- 桌面端直接加载 Web 构建产物，复用任务、提醒与备份等模块。工作台数据分别保存在各自的浏览器或桌面应用中。
+- 局域网互传由 `desktop/transfer-server.cjs` 提供。线上静态网页显示本地部署说明，不能创建会话。
 
 ## 开发和构建
 
 | 命令 | 说明 |
 | --- | --- |
 | `npm run dev` | 启动 Web，地址 `http://127.0.0.1:5188` |
+| `npm run local` | 构建 Web 并启动本地互传服务，地址 `http://127.0.0.1:5190` |
+| `npm test` | 运行 ZIP 与本地互传服务测试 |
+| `npm run desktop` | 启动桌面应用，需先执行 `npm ci --prefix desktop` |
+| `npm run desktop:build` | 在 Windows 下打包 x64 安装程序到 `desktop/release/` |
 | `npm run dev:site` | 启动宣传页，地址 `http://127.0.0.1:5189` |
 | `npm run typecheck` | 按 `web/tsconfig.json` 检查工作台类型 |
 | `npm run build:web` | 类型检查后构建独立 Web 至根目录 `dist/` |

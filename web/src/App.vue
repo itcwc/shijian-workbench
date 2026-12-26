@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import en from 'element-plus/es/locale/lang/en'
 import { ExternalLink } from 'lucide-vue-next'
@@ -13,6 +13,10 @@ import ThemeSettings from './components/ThemeSettings.vue'
 import LanguageSettings from './components/LanguageSettings.vue'
 import { startHealthReminderScheduler } from './data/healthReminders'
 
+const FileTransfer = defineAsyncComponent(() => import('./components/FileTransfer.vue'))
+const view = new URLSearchParams(location.search).get('view')
+const invitation = view === 'transfer' && location.hash.startsWith('#join=')
+
 // Menu identifiers are independent of the interface language.
 const menus = [
   {
@@ -20,6 +24,7 @@ const menus = [
     seconds: [
       { label: 'tasks', icon: 'List', thirds: ['all', 'active', 'done'] },
       { label: 'review', icon: 'TrendCharts', thirds: [] },
+      { label: 'transfer', icon: 'Connection', thirds: [] },
     ],
   },
   {
@@ -33,7 +38,7 @@ const menus = [
 ] as const
 
 const activeFirst = ref(0)
-const activeSecond = ref(new URLSearchParams(window.location.search).get('view') === 'review' ? 1 : 0)
+const activeSecond = ref(view === 'transfer' ? 2 : view === 'review' ? 1 : 0)
 const activeThird = ref(0)
 
 /** 一级导航是否收缩为窄条（只保留图标），默认收起 */
@@ -44,13 +49,16 @@ const currentSecond = computed(() => currentFirst.value.seconds[activeSecond.val
 const currentThird = computed(() => currentSecond.value.thirds[activeThird.value])
 const isTaskBoard = computed(() => currentSecond.value.label === 'tasks')
 const isReview = computed(() => currentSecond.value.label === 'review')
+const isTransfer = computed(() => currentSecond.value.label === 'transfer')
 const isHealthReminders = computed(() => currentSecond.value.label === 'health')
 const isDataBackup = computed(() => currentThird.value === 'backup')
 const isThemeSettings = computed(() => currentThird.value === 'appearance')
 const isLanguageSettings = computed(() => currentThird.value === 'language')
 
 let stopHealthReminderScheduler: (() => void) | undefined
-onMounted(() => { stopHealthReminderScheduler = startHealthReminderScheduler() })
+onMounted(() => {
+  if (!invitation) stopHealthReminderScheduler = startHealthReminderScheduler()
+})
 onBeforeUnmount(() => stopHealthReminderScheduler?.())
 
 type TaskFilter = 'all' | 'active' | 'done'
@@ -76,7 +84,8 @@ function selectSecond(index: number) {
 
 <template>
   <el-config-provider :locale="language === 'en' ? en : zhCn">
-  <div class="layout" :class="{ 'is-collapsed': collapsed, 'is-review': isReview }">
+  <FileTransfer v-if="invitation" guest />
+  <div v-else class="layout" :class="{ 'is-collapsed': collapsed, 'is-review': isReview }">
     <!-- 最左：一级导航（可收缩/展开） -->
     <aside class="nav-first">
       <div class="brand" :title="t('appName')">
@@ -178,11 +187,14 @@ function selectSecond(index: number) {
         <DataBackup v-else-if="isDataBackup" />
         <ThemeSettings v-else-if="isThemeSettings" />
         <LanguageSettings v-else-if="isLanguageSettings" />
+        <KeepAlive>
+          <FileTransfer v-if="isTransfer" />
+        </KeepAlive>
       </section>
     </main>
 
-    <!-- 全局快捷创建任务浮动入口（每个页面可见） -->
-    <QuickCapture />
+    <!-- 互传页留出完整的收发操作区 -->
+    <QuickCapture v-if="!isTransfer" />
   </div>
   </el-config-provider>
 </template>

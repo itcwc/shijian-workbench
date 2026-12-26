@@ -1,0 +1,52 @@
+{
+  "name": "shijian-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shijian · 事间 — local-first personal workspace",
+  "author": "itcwc",
+  "license": "MIT",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "package": "electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.itcwc.shijian",
+    "productName": "Shijian",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "transfer-server.cjs",
+      "shijian.ico"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist",
+        "to": "web"
+      },
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE.txt"
+      }
+    ],
+    "win": {
+      "icon": "shijian.ico"
+    },
+    "nsis": {
+      "artifactName": "Shijian-Setup-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerLanguages": [
+        "en_US",
+        "zh_CN"
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

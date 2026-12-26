@@ -13,6 +13,12 @@ async function start() {
   server = await createTransferServer({
     root: app.isPackaged ? join(process.resourcesPath, 'web') : join(__dirname, '..', 'dist'),
     storageDir: join(app.getPath('temp'), 'Shijian'),
+    inboxDir: join(app.getPath('downloads'), 'Shijian'),
+    historyDir: app.getPath('userData'),
+    async openFolder(path) {
+      const error = await shell.openPath(path)
+      if (error) throw new Error(error)
+    },
     port: 5191,
   })
   const origin = new URL(server.url).origin

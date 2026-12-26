@@ -3,16 +3,17 @@ import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   ArrowLeftRight, CheckCircle2, Copy, Download, FileArchive, FilePlus2, Inbox,
-  Laptop, QrCode, Send, Smartphone, Trash2, UploadCloud, Wifi, X,
+  Laptop, QrCode, Send, Smartphone, UploadCloud, Wifi, X,
 } from 'lucide-vue-next'
 import QRCode from 'qrcode'
 import { language, switchLanguage, t } from '../i18n'
 import { useTransfer } from '../data/useTransfer'
+import TransferHistory from './TransferHistory.vue'
 
 const props = defineProps<{ guest?: boolean }>()
 const {
   state, pending, paired, offline, token, origins, files, selected, progress, stage, downloading,
-  start, stop, add, send, cancel, download, remove,
+  start, stop, add, send, cancel, download, remove, receipts, revision,
 } = useTransfer(!!props.guest)
 const address = ref('')
 const qr = ref('')
@@ -40,6 +41,13 @@ const selection = computed(() => {
   const size = formatSize(selected.value.reduce((sum, file) => sum + file.size, 0))
   return count + (language.value === 'zh-CN' ? ' 个文件' : count === 1 ? ' file' : ' files') + ' · ' + size
 })
+function receiptName(name: string, count: number) {
+  if (count === 1) return name
+  return language.value === 'zh-CN' ? name + ' 等 ' + count + ' 个文件' : name + ' +' + (count - 1)
+}
+function time(ms: number) {
+  return new Date(ms).toLocaleString(language.value, { hour12: false })
+}
 function formatSize(bytes: number) {
   if (bytes < 1024) return bytes + ' B'
   if (bytes < 1024 ** 2) return (bytes / 1024).toFixed(1) + ' KiB'
@@ -85,7 +93,7 @@ function drop(event: DragEvent) {
         <el-button v-if="!guest && state === 'running'" class="end" @click="stop">{{ t('transferStop') }}</el-button>
       </header>
 
-      <div v-if="state !== 'running'" class="panel welcome">
+      <div v-if="state !== 'running'" class="panel welcome" :class="{ compact: !guest && (state === 'ready' || state === 'ended') }">
         <div class="devices" aria-hidden="true">
           <Laptop :size="58" /><ArrowLeftRight :size="28" /><Smartphone :size="45" />
         </div>
@@ -140,7 +148,7 @@ function drop(event: DragEvent) {
             <button v-if="!selected.length" class="drop-zone" :class="{ dragging }" @click="picker?.click()" @dragleave="dragging = false">
               <UploadCloud :size="32" />
               <strong>{{ t(guest ? 'transferPick' : 'transferDrop') }}</strong>
-              <span>{{ t('transferLimit') }}</span>
+              <span>{{ t(guest ? 'transferReceiveLimit' : 'transferLimit') }}</span>
             </button>
             <template v-else>
               <ul class="selection">
@@ -166,31 +174,40 @@ function drop(event: DragEvent) {
             </template>
           </div>
 
-          <section class="panel history" :class="{ received: guest && files.some(f => f.from === 'host') }">
-            <h2><Inbox :size="19" />{{ t('transferList') }}</h2>
-            <p v-if="!files.length" class="empty">{{ t('transferEmpty') }}</p>
-            <ul v-else>
+          <section v-if="files.length" class="panel history" :class="{ received: guest }">
+            <h2><Inbox :size="19" />{{ t(guest ? 'transferAvailable' : 'transferShared') }}</h2>
+            <ul>
               <li v-for="file in files" :key="file.id">
                 <FileArchive class="zip" :size="26" />
                 <div class="archive">
                   <strong>{{ file.name }}</strong>
-                  <small>{{ t(file.from === (guest ? 'guest' : 'host') ? 'transferSent' : 'transferReceived') }} · {{ formatSize(file.size) }}</small>
+                  <small>{{ time(file.createdAt) }} · {{ formatSize(file.size) }}</small>
                 </div>
-                <el-button type="primary" plain :loading="downloading === file.id" :disabled="!!downloading" @click="download(file)">
+                <el-button v-if="guest" type="primary" plain :loading="downloading === file.id" :disabled="!!downloading" @click="download(file)">
                   {{ t('transferDownload') }}
                 </el-button>
-                <button v-if="!guest || file.from === 'guest'" :aria-label="t('remove')" @click="remove(file)">
-                  <Trash2 :size="16" />
-                </button>
+                <el-button v-else @click="remove(file)">{{ t('transferRevoke') }}</el-button>
               </li>
             </ul>
           </section>
-        </div>
-        <div class="notes">
-          <p>{{ t('transferLifetime') }}</p>
-          <p>{{ t('transferPrivacy') }}</p>
+          <section v-if="guest && receipts.length" class="panel history">
+            <h2><CheckCircle2 :size="19" />{{ t('transferSaved') }}</h2>
+            <ul>
+              <li v-for="receipt in receipts" :key="receipt.createdAt">
+                <div class="archive">
+                  <strong>{{ receiptName(receipt.name, receipt.count) }}</strong>
+                  <small>{{ time(receipt.createdAt) }} · {{ formatSize(receipt.size) }}</small>
+                </div>
+              </li>
+            </ul>
+          </section>
+          <div class="notes">
+            <p>{{ t('transferLifetime') }}</p>
+            <p>{{ t('transferPrivacy') }}</p>
+          </div>
         </div>
       </div>
+      <TransferHistory v-if="!guest && state !== 'web' && state !== 'loading'" :revision="revision" />
     </div>
   </section>
 </template>

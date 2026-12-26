@@ -5,9 +5,12 @@ const { createServer } = require('node:http')
 const { networkInterfaces, tmpdir } = require('node:os')
 const { join, sep, extname } = require('node:path')
 const { pipeline } = require('node:stream/promises')
+const { createInbox } = require('./transfer-inbox.cjs')
 
 const idleTime = 30 * 60_000
 const maxFileBytes = 514 * 1024 ** 2
+const maxBatchBytes = 512 * 1024 ** 2
+const maxManifestBytes = 1024 ** 2
 const maxSessionBytes = 2 * 1024 ** 3
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -52,23 +55,75 @@ function fileName(header) {
   } catch { /* Ignore malformed percent encoding. */ }
 }
 
-async function upload(room, role, req, res) {
+// A UTF-8 manifest precedes the payload. Only the manifest is buffered in memory.
+async function readBatch(req, length) {
+  const header = Buffer.alloc(length)
+  const chunks = req.iterator({ destroyOnReturn: false })
+  let offset = 0
+  let remainder
+  while (offset < length) {
+    const { value, done } = await chunks.next()
+    if (done) return
+    const copied = value.copy(header, offset)
+    offset += copied
+    remainder = value.subarray(copied)
+  }
+  let entries
+  try { entries = JSON.parse(header.toString('utf8')) } catch { return }
+  if (!Array.isArray(entries) || !entries.length || entries.length > 500) return
+  let total = 0
+  for (const entry of entries) {
+    if (typeof entry?.name !== 'string' || !entry.name || entry.name.length > 1024 ||
+        !Number.isSafeInteger(entry.size) || entry.size < 0) return
+    total += entry.size
+  }
+  if (total > maxBatchBytes) return
+  async function* payload() {
+    if (remainder.length) yield remainder
+    yield* chunks
+  }
+  return { entries, total, stream: payload() }
+}
+
+async function upload(inbox, room, role, req, res) {
+  const length = Number(req.headers['content-length'])
+  const manifestSize = Number(req.headers['x-manifest-bytes'])
+  if (!Number.isSafeInteger(length)) return json(res, 411, { error: 'length_required' })
+  if (length > maxFileBytes + maxManifestBytes) return json(res, 413, { error: 'too_large' })
+  if (!Number.isInteger(manifestSize) || manifestSize < 2 || manifestSize > Math.min(length, maxManifestBytes)) {
+    return json(res, 400, { error: 'invalid_manifest' })
+  }
+  const size = length - manifestSize
+  const receiving = role === 'guest'
+  if (size > (receiving ? maxBatchBytes : maxFileBytes)) return json(res, 413, { error: 'too_large' })
   const name = fileName(req.headers['x-file-name'])
-  const size = Number(req.headers['content-length'])
-  if (!name) return json(res, 400, { error: 'invalid_name' })
-  if (!Number.isSafeInteger(size)) return json(res, 411, { error: 'length_required' })
-  if (size > maxFileBytes) return json(res, 413, { error: 'too_large' })
-  if (size < 22) return json(res, 400, { error: 'invalid_zip' })
-  // Reserve space before reading. Concurrent requests share the same budget.
-  if (room.bytes + size > maxSessionBytes || room.files.size + room.pending >= 128) {
+  if (!receiving && (!name || size < 22)) return json(res, 400, { error: 'invalid_zip' })
+  // A saved batch continues to count towards this session's quota.
+  if (room.bytes + size > maxSessionBytes || room.files.size + room.received + room.pending >= 128) {
     return json(res, 507, { error: 'session_full' })
   }
   room.pending++
   room.bytes += size
   const id = randomUUID()
   const path = join(room.dir, id)
+  const abort = () => req.destroy()
+  room.signal.addEventListener('abort', abort, { once: true })
+  let saved = false
   try {
-    await pipeline(req, createWriteStream(path, { flags: 'wx', mode: 0o600 }), { signal: room.signal })
+    const batch = await readBatch(req, manifestSize)
+    if (!batch || (receiving && batch.total !== size)) return json(res, 400, { error: 'invalid_manifest' })
+    const { entries, stream } = batch
+    const createdAt = Date.now()
+    room.signal.throwIfAborted()
+    if (receiving) {
+      await inbox.receive({ id, createdAt, entries, stream, signal: room.signal })
+      saved = true
+      room.received++
+      room.touch()
+      // The phone gets a receipt only. Local files never become session downloads.
+      return json(res, 201, { id, size, createdAt, count: entries.length })
+    }
+    await pipeline(stream, createWriteStream(path, { flags: 'wx', mode: 0o600 }), { signal: room.signal })
     const file = await open(path)
     try {
       const header = Buffer.alloc(4)
@@ -78,21 +133,27 @@ async function upload(room, role, req, res) {
       await file.close()
     }
     room.signal.throwIfAborted()
-    const meta = { id, name, size, from: role, createdAt: Date.now() }
+    await inbox.sent({ id, createdAt, entries })
+    if (room.signal.aborted) return inbox.mark(id, 'expired')
+    const meta = { id, name, size, from: role, createdAt }
     room.files.set(id, meta)
+    saved = true
     room.touch()
     json(res, 201, meta)
   } finally {
+    room.signal.removeEventListener('abort', abort)
     room.pending--
-    if (!room.files.has(id)) {
+    if (!saved) {
       room.bytes -= size
-      await rm(path, { force: true })
+      if (!receiving) await rm(path, { force: true })
     }
   }
 }
 
-async function createTransferServer({ root, storageDir = tmpdir(), port = 0, localOnly = false }) {
+async function createTransferServer({ root, storageDir = tmpdir(), port = 0, localOnly = false,
+  inboxDir, historyDir, openFolder }) {
   const webRoot = await realpath(root)
+  const inbox = await createInbox({ inboxDir, historyDir })
   let session
   let expiryTimer
   let closing = false
@@ -104,7 +165,11 @@ async function createTransferServer({ root, storageDir = tmpdir(), port = 0, loc
     session = undefined
     clearTimeout(expiryTimer)
     room.abort.abort()
-    const cleanup = rm(room.dir, { recursive: true, force: true, maxRetries: 4 })
+    const cleanup = Promise.all([
+      rm(room.dir, { recursive: true, force: true, maxRetries: 4 }),
+      inbox.mark([...room.files.keys()], 'expired'),
+      ...room.uploads,
+    ])
     cleanups.add(cleanup)
     cleanup.finally(() => cleanups.delete(cleanup)).catch(() => {})
     return cleanup
@@ -116,7 +181,8 @@ async function createTransferServer({ root, storageDir = tmpdir(), port = 0, loc
     session = {
       token: randomBytes(32).toString('base64url'),
       dir: mkdtempSync(join(storageDir, 'shijian-transfer-')),
-      abort, signal: abort.signal, paired: false, files: new Map(), bytes: 0, pending: 0,
+      abort, signal: abort.signal, paired: false, files: new Map(), uploads: new Set(),
+      bytes: 0, pending: 0, received: 0,
       touch() {
         if (this !== session) return
         clearTimeout(expiryTimer)
@@ -158,6 +224,22 @@ async function createTransferServer({ root, storageDir = tmpdir(), port = 0, loc
       return json(res, 200, { host })
     }
     if (role !== 'guest' && !(role === 'host' && host)) return denied()
+    if (route === 'history' && method === 'GET') {
+      if (role !== 'host') return denied()
+      const query = new URLSearchParams(req.url.split('?')[1])
+      const offset = Number(query.get('offset') ?? 0)
+      const limit = Number(query.get('limit') ?? 20)
+      if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+        return json(res, 400, { error: 'invalid_page' })
+      }
+      return json(res, 200, { inboxDir, canOpen: !!openFolder, ...await inbox.list({ offset, limit }) })
+    }
+    const folder = /^folder(?:\/([a-f0-9-]{36}))?$/.exec(route)
+    if (folder && method === 'POST') {
+      if (role !== 'host' || headers.origin !== origin || !openFolder) return denied()
+      await openFolder(await inbox.folder(folder[1]))
+      return json(res, 204)
+    }
     if (route === 'session' && method === 'POST') {
       if (role !== 'host' || headers.origin !== origin) return denied()
       endSession()
@@ -177,9 +259,14 @@ async function createTransferServer({ root, storageDir = tmpdir(), port = 0, loc
         room.touch()
       }
       const { paired, expiresAt, files } = room
-      return json(res, 200, { paired, expiresAt, files: [...files.values()] })
+      return json(res, 200, { paired, expiresAt, files: [...files.values()], received: room.received })
     }
-    if (route === 'files' && method === 'POST') return upload(room, role, req, res)
+    if (route === 'files' && method === 'POST') {
+      const task = upload(inbox, room, role, req, res)
+      const settled = task.catch(() => {})
+      room.uploads.add(settled)
+      try { return await task } finally { room.uploads.delete(settled) }
+    }
     const id = /^files\/([\da-f-]+)$/.exec(route)?.[1]
     const meta = room.files.get(id)
     if (!meta) return json(res, 404, { error: 'not_found' })
@@ -194,10 +281,11 @@ async function createTransferServer({ root, storageDir = tmpdir(), port = 0, loc
       return pipeline(createReadStream(file), res, { signal: room.signal })
     }
     if (method === 'DELETE') {
-      if (role !== 'host' && meta.from !== role) return denied()
+      if (role !== 'host') return denied()
       await rm(file)
       room.files.delete(id)
       room.bytes -= meta.size
+      await inbox.mark(id, 'removed')
       room.touch()
       return json(res, 204)
     }
@@ -208,6 +296,7 @@ async function createTransferServer({ root, storageDir = tmpdir(), port = 0, loc
     respond(req, res).catch(error => {
       if (res.destroyed || res.headersSent) return res.destroy()
       if (error.code === 'ENOENT') return json(res, 404, { error: 'not_found' })
+      if (error.code === 'EINVAL') return json(res, 400, { error: 'invalid_batch' })
       if (error.code === 'ENOSPC') return json(res, 507, { error: 'disk_full' })
       json(res, 500, { error: 'server_error' })
     })

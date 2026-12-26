@@ -56,6 +56,10 @@ p, small, .drop-zone span, .send-actions { color: var(--muted); line-height: 1.6
 .welcome p { max-width: 520px; margin: 12px auto 26px; font-size: 14px; }
 .welcome .note { margin: 22px auto 0; font-size: 12px; }
 .welcome .el-button svg { margin-right: 8px; }
+.welcome.compact { padding-block: 26px; }
+.compact .devices { display: none; }
+.compact p { margin-block: 8px 16px; }
+.compact .note { margin: 14px auto 0; }
 .actions { gap: 20px; flex-wrap: wrap; }
 a { text-decoration: none; color: var(--blue); }
 .primary-link { padding: 11px 18px; border-radius: 7px; background: var(--blue); color: white; }
@@ -118,10 +122,15 @@ progress { min-width: 40px; width: 0; flex: 1; accent-color: var(--blue); }
 .archive small { display: block; margin-top: 3px; font-size: 12px; }
 .history ul { margin-top: 10px; max-height: min(42vh, 470px); overflow-y: auto; }
 .history.received { order: -1; }
-.empty { padding: 26px 0 10px; text-align: center; }
-.notes { grid-column: 1 / -1; }
+.notes { padding-inline: 4px; }
 .notes p { font-size: 12px; margin-bottom: 4px; }
-@container (max-width: 760px) {
+@container (min-width: 620px) and (max-width: 760px) {
+  .columns { grid-template-columns: 244px minmax(0, 1fr); gap: 12px; }
+  .columns .panel { padding: 14px; }
+  .history li { flex-wrap: wrap; }
+  .archive { flex: 1 1 180px; }
+}
+@container (max-width: 619px) {
   .columns { grid-template-columns: minmax(0, 1fr); }
   .panel:not(.welcome) { padding: 16px; }
   .columns, .batches { gap: 12px; }

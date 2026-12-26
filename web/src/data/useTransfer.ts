@@ -9,7 +9,6 @@ interface Archive {
   id: string
   name: string
   size: number
-  from: 'host' | 'guest'
   createdAt: number
 }
 
@@ -25,6 +24,10 @@ export function useTransfer(guest: boolean) {
   const origins = ref<string[]>([])
   const token = ref('')
   const files = shallowRef<Archive[]>([])
+  const revision = ref(0)
+  const receipts = shallowRef<{ createdAt: number; name: string; size: number; count: number }[]>([])
+  let lastBatch = ''
+  let received = 0
   const selected = shallowRef<File[]>([])
   const progress = ref(0)
   const stage = ref<'transferPack' | 'transferSending'>()
@@ -44,6 +47,10 @@ export function useTransfer(guest: boolean) {
     token.value = ''
     origins.value = []
     files.value = []
+    receipts.value = []
+    lastBatch = ''
+    received = 0
+    revision.value++
     selected.value = []
     paired.value = offline.value = false
     state.value = ended ? 'ended' : 'ready'
@@ -71,6 +78,13 @@ export function useTransfer(guest: boolean) {
       const result = await res.json()
       if (reading !== controller || current !== token.value) return
       files.value = result.files.reverse()
+      if (!guest && result.received > received) ElMessage.success(t('transferSaved'))
+      received = result.received
+      const batch = [result.received, ...files.value.map(file => file.id)].join(',')
+      if (batch !== lastBatch) {
+        lastBatch = batch
+        revision.value++
+      }
       paired.value = result.paired
       offline.value = false
       state.value = 'running'
@@ -126,19 +140,22 @@ export function useTransfer(guest: boolean) {
     selected.value = next
   }
 
-  function upload(file: File, signal: AbortSignal) {
-    return new Promise<void>((resolve, reject) => {
+  function upload(batch: File[], archive: File | undefined, signal: AbortSignal) {
+    const manifest = new Blob([JSON.stringify(batch.map(({ name, size }) => ({ name, size })))])
+    return new Promise<{ createdAt: number; size: number; count: number }>((resolve, reject) => {
       const xhr = new XMLHttpRequest()
       xhr.open('POST', endpoint + 'files')
       for (const [name, value] of Object.entries(headers())) xhr.setRequestHeader(name, value)
-      xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name))
+      xhr.setRequestHeader('X-Manifest-Bytes', String(manifest.size))
+      if (archive) xhr.setRequestHeader('X-File-Name', encodeURIComponent(archive.name))
+      xhr.responseType = 'json'
       xhr.upload.onprogress = e => { if (e.lengthComputable) progress.value = e.loaded / e.total }
-      xhr.onload = () => xhr.status === 201 ? resolve() : reject(xhr.status)
+      xhr.onload = () => xhr.status === 201 ? resolve(xhr.response) : reject(xhr.status)
       xhr.onerror = () => reject(xhr.status)
       xhr.onabort = () => reject(signal.reason)
       signal.throwIfAborted()
       signal.addEventListener('abort', () => xhr.abort(), { once: true })
-      xhr.send(file)
+      xhr.send(new Blob([manifest, ...(archive ? [archive] : batch)]))
     })
   }
 
@@ -147,13 +164,18 @@ export function useTransfer(guest: boolean) {
     operation = new AbortController()
     const { signal } = operation
     try {
-      stage.value = 'transferPack'
-      const archive = await createTransferArchive(selected.value, value => { progress.value = value }, signal)
+      const batch = selected.value
+      let archive: File | undefined
+      if (!guest) {
+        stage.value = 'transferPack'
+        archive = await createTransferArchive(batch, value => { progress.value = value }, signal)
+      }
       progress.value = 0
       stage.value = 'transferSending'
-      await upload(archive, signal)
+      const receipt = await upload(batch, archive, signal)
+      if (guest) receipts.value = [{ ...receipt, name: batch[0].name }, ...receipts.value]
       selected.value = []
-      ElMessage.success(t('transferSent'))
+      ElMessage.success(t(guest ? 'transferSaved' : 'transferSent'))
       void refresh()
     } catch (error) { report(error) }
     finally { stage.value = undefined; operation = undefined }
@@ -178,7 +200,7 @@ export function useTransfer(guest: boolean) {
 
   async function remove(file: Archive) {
     const ok = await ElMessageBox.confirm(t('transferDelete'), file.name, {
-      confirmButtonText: t('remove'), cancelButtonText: t('cancel'), type: 'warning',
+      confirmButtonText: t('transferRevoke'), cancelButtonText: t('cancel'), type: 'warning',
     }).then(() => true, () => false)
     if (!ok) return
     try {
@@ -222,7 +244,7 @@ export function useTransfer(guest: boolean) {
   })
 
   return {
-    state, pending, paired, offline, token, origins, files, selected, progress, stage, downloading,
+    state, pending, paired, offline, token, origins, files, selected, progress, stage, downloading, receipts, revision,
     start, stop, add, send, cancel: () => operation?.abort(), download, remove,
   }
 }

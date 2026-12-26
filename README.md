@@ -8,13 +8,15 @@ Shijian is a local-first personal workspace. Capture tasks, review your month, s
 
 ## Transfer files between your computer and phone
 
-Use the **Windows x64 installer (v0.1.0)** or [run Shijian locally](#run-locally). The public web app on GitHub Pages supports the workspace features below. File transfer requires a local service on your computer.
+Use the **Windows x64 app** or [run Shijian locally](#run-locally). The public web app on GitHub Pages supports the workspace features below. File transfer requires a local service on your computer.
 
 1. Connect both devices to the same trusted Wi-Fi network.
 2. On your computer, open **Workspace → File transfer → Start transfer**.
 3. Scan the QR code with your phone and open the link in its browser. No mobile app is required.
-4. Select files on either device and send them. Download the ZIP on the other device. Select up to **500 files** per batch, with a combined limit of **512 MiB**. Shijian names the ZIP with the date and time, for example `Shijian-2026-12-26-143000.zip`.
-5. Save the ZIP before closing the session. The link expires when you end the session or after 30 minutes without a transfer.
+4. Send up to **500 files** and **512 MiB** per batch. Starting in v0.2.0, files sent from the phone go directly into `Downloads/Shijian/YYYY-MM-DD/` on the computer, in a separate folder for each batch. Use **Open folder** or the folder icon beside a received file to find it.
+5. Files sent from the computer are shared as a dated ZIP. Download it on the phone before ending the session. The link and temporary ZIPs expire after 30 minutes of inactivity or when you end the session.
+
+Received files and transfer history stay on your computer after the session ends. **Transfer history** shows file names, sizes, directions and timestamps. **Refresh status** checks for moved, deleted or modified files. Outgoing status describes the shared copy only. The phone cannot browse your saved files or local history.
 
 Files travel over your local network without a cloud service. **HTTP traffic is unencrypted.** Anyone on the network with the temporary link can send and receive files. Keep the link and QR code private.
 

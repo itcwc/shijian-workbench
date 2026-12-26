@@ -43,5 +43,6 @@ declare module 'vue' {
     TaskColorPicker: typeof import('./src/components/TaskColorPicker.vue')['default']
     TaskFields: typeof import('./src/components/TaskFields.vue')['default']
     ThemeSettings: typeof import('./src/components/ThemeSettings.vue')['default']
+    TransferHistory: typeof import('./src/components/TransferHistory.vue')['default']
   }
 }

@@ -1,10 +1,24 @@
-const { app, BrowserWindow, dialog, Menu, shell } = require('electron')
+const { app, BrowserWindow, dialog, Menu, nativeTheme, shell } = require('electron')
 const { join } = require('node:path')
 const { createTransferServer } = require('./transfer-server.cjs')
 
 const appId = 'com.itcwc.shijian'
+const windows = process.platform === 'win32'
+// Match the workspace header and keep its 1px bottom border visible.
+const caption = {
+  light: { color: '#ffffff', symbolColor: '#303133', height: 59 },
+  dark: { color: '#141414', symbolColor: '#e5eaf3', height: 59 },
+}
 let mainWindow
 let server
+let tools
+
+function showMain() {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
 
 async function start() {
   app.setAppUserModelId(appId)
@@ -22,13 +36,29 @@ async function start() {
     port: 5191,
   })
   const origin = new URL(server.url).origin
+  const icon = join(__dirname, 'shijian.ico')
   mainWindow = new BrowserWindow({
     width: 1240, height: 840, minWidth: 820, minHeight: 580,
-    icon: join(__dirname, 'shijian.ico'),
+    icon,
     show: false, title: 'Shijian · 事间',
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+    ...(windows && { titleBarStyle: 'hidden', titleBarOverlay: caption.light }),
+    webPreferences: {
+      contextIsolation: true, sandbox: true, nodeIntegration: false,
+      preload: windows ? join(__dirname, 'preload.cjs') : undefined,
+    },
   })
   const contents = mainWindow.webContents
+  if (windows) {
+    const { createDesktopTools } = require('./desktop-tools.cjs')
+    tools = createDesktopTools({ mainWindow, icon, origin, showMain })
+    contents.ipc.on('shijian:theme', (event, theme) => {
+      if (event.senderFrame !== contents.mainFrame || new URL(contents.getURL()).origin !== origin) return
+      if (theme !== 'light' && theme !== 'dark') return
+      nativeTheme.themeSource = theme
+      mainWindow.setBackgroundColor(caption[theme].color)
+      mainWindow.setTitleBarOverlay(caption[theme])
+    })
+  }
   contents.session.setPermissionRequestHandler((frame, permission, respond) => {
     respond(permission === 'notifications' && frame === contents && new URL(frame.getURL()).origin === origin)
   })
@@ -49,13 +79,11 @@ async function start() {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return
-    if (mainWindow.isMinimized()) mainWindow.restore()
-    mainWindow.focus()
-  })
+  app.on('second-instance', showMain)
   app.on('window-all-closed', () => app.quit())
   app.on('before-quit', event => {
+    tools?.dispose()
+    tools = undefined
     if (!server) return
     event.preventDefault()
     const closing = server

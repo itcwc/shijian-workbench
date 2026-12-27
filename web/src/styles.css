@@ -273,6 +273,80 @@ body {
   background: var(--el-color-primary-light-9);
 }
 
+/* Windows places its native caption buttons over the right side of this row. */
+.desktop-shell {
+  --caption-width: calc(100vw - env(titlebar-area-width, calc(100vw - 138px)));
+}
+
+.desktop-shell :is(.brand, .second-title, .topbar) {
+  app-region: drag;
+  user-select: none;
+}
+
+.desktop-shell :is(.website-link, .language-switch, .quick-capture, .el-overlay, .ctx-mask) {
+  app-region: no-drag;
+}
+
+.desktop-shell .topbar {
+  container-type: inline-size;
+  padding-right: calc(var(--caption-width) + 8px);
+}
+
+.desktop-shell .topbar::after {
+  content: '';
+  height: 20px;
+  border-right: 1px solid var(--border);
+  margin-left: 18px;
+}
+
+.desktop-shell .crumb {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.desktop-shell .website-link { white-space: nowrap; }
+.desktop-shell .screen-tool {
+  app-region: no-drag;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  padding: 8px;
+  margin-left: auto;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.desktop-shell .screen-tool:hover { background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
+.desktop-shell .screen-tool + .website-link { margin-left: 4px; }
+
+@container (max-width: 565px) {
+  .desktop-shell .screen-tool span { display: none; }
+}
+
+@container (max-width: 445px) {
+  .desktop-shell .crumb .el-breadcrumb__item:not(:last-child) { display: none; }
+  .desktop-shell .website-link span { display: none; }
+}
+@container (max-width: 260px) {
+  .desktop-shell .website-link { display: none; }
+  .desktop-shell .crumb .el-breadcrumb__inner { display: block; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
+}
+
+@media (max-width: 760px) {
+  .desktop-shell .nav-second {
+    app-region: drag;
+    padding-right: var(--caption-width);
+  }
+  .desktop-shell .second-menu { app-region: no-drag; }
+  .desktop-shell .topbar { padding-right: 14px; }
+  .desktop-shell .topbar::after { display: none; }
+}
+
 .content-body {
   flex: 1;
   min-height: 0;

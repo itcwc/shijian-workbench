@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import en from 'element-plus/es/locale/lang/en'
-import { ExternalLink } from 'lucide-vue-next'
+import { ExternalLink, Scissors } from 'lucide-vue-next'
 import { countLabel, language, switchLanguage, t } from './i18n'
 import TaskBoard from './components/TaskBoard.vue'
 import QuickCapture from './components/QuickCapture.vue'
@@ -12,8 +12,12 @@ import HealthReminders from './components/HealthReminders.vue'
 import ThemeSettings from './components/ThemeSettings.vue'
 import LanguageSettings from './components/LanguageSettings.vue'
 import { startHealthReminderScheduler } from './data/healthReminders'
+import { startDesktopCards } from './data/desktopCards'
+import { desktop, startDesktopTools, bindings, desktopPreferences } from './data/desktopTools'
 
 const FileTransfer = defineAsyncComponent(() => import('./components/FileTransfer.vue'))
+const DesktopSettings = defineAsyncComponent(() => import('./components/DesktopSettings.vue'))
+const CaptureDialog = defineAsyncComponent(() => import('./components/CaptureDialog.vue'))
 const view = new URLSearchParams(location.search).get('view')
 const invitation = view === 'transfer' && location.hash.startsWith('#join=')
 
@@ -33,7 +37,10 @@ const menus = [
   },
   {
     label: 'settings', icon: 'Setting',
-    seconds: [{ label: 'general', icon: 'Tools', thirds: ['backup', 'appearance', 'language'] }],
+    seconds: [
+      { label: 'general', icon: 'Tools', thirds: ['backup', 'appearance', 'language'] },
+      ...(desktop ? [{ label: 'desktopTools', icon: 'Setting', thirds: [] } as const] : []),
+    ],
   },
 ] as const
 
@@ -55,11 +62,34 @@ const isDataBackup = computed(() => currentThird.value === 'backup')
 const isThemeSettings = computed(() => currentThird.value === 'appearance')
 const isLanguageSettings = computed(() => currentThird.value === 'language')
 
-let stopHealthReminderScheduler: (() => void) | undefined
+const board = ref<InstanceType<typeof TaskBoard>>()
+const capture = ref<DesktopCapture>()
+const stop: Array<() => void> = []
 onMounted(() => {
-  if (!invitation) stopHealthReminderScheduler = startHealthReminderScheduler()
+  if (invitation) return
+  stop.push(startHealthReminderScheduler())
+  if (!desktop) return
+  stop.push(
+    desktop.onCapture(value => { capture.value = value }),
+    desktop.onCaptureError(() => ElMessage.error(t('captureFailed'))),
+    startDesktopCards(async id => {
+      if (board.value?.hasDraft || capture.value || document.querySelector('.el-overlay:not([style*="display: none"])')) {
+        ElMessage.warning(t('finishDraft'))
+        return
+      }
+      selectFirst(0)
+      await nextTick()
+      board.value?.editTask(id)
+    }),
+    startDesktopTools(),
+  )
 })
-onBeforeUnmount(() => stopHealthReminderScheduler?.())
+onBeforeUnmount(() => stop.forEach(fn => fn()))
+
+function clearCapture() {
+  capture.value = undefined
+  desktop?.clearCapture()
+}
 
 type TaskFilter = 'all' | 'active' | 'done'
 /** 任务管理三级页签与看板筛选一一对应 */
@@ -146,6 +176,10 @@ function selectSecond(index: number) {
           <el-breadcrumb-item>{{ t(currentSecond.label) }}</el-breadcrumb-item>
           <el-breadcrumb-item v-if="currentThird">{{ t(currentThird) }}</el-breadcrumb-item>
         </el-breadcrumb>
+        <button v-if="desktop" class="screen-tool" @click="desktop.runTool('capture')"
+          :aria-label="t('screenCapture')" :title="t('screenCapture') + (bindings.capture ? ' · ' + desktopPreferences.capture : '')">
+          <Scissors :size="16" /><span>{{ t('screenCapture') }}</span>
+        </button>
         <a
           class="website-link"
           :href="language === 'en' ? 'https://itcwc.github.io/shijian-workbench/' : 'https://itcwc.github.io/shijian-workbench/zh/'"
@@ -178,6 +212,7 @@ function selectSecond(index: number) {
         </div>
 
         <TaskBoard
+          ref="board"
           v-if="isTaskBoard"
           :filter="taskFilter"
           @count-change="taskCount = $event"
@@ -187,6 +222,7 @@ function selectSecond(index: number) {
         <DataBackup v-else-if="isDataBackup" />
         <ThemeSettings v-else-if="isThemeSettings" />
         <LanguageSettings v-else-if="isLanguageSettings" />
+        <DesktopSettings v-else-if="desktop && currentSecond.label === 'desktopTools'" />
         <KeepAlive>
           <FileTransfer v-if="isTransfer" />
         </KeepAlive>
@@ -195,6 +231,8 @@ function selectSecond(index: number) {
 
     <!-- 互传页留出完整的收发操作区 -->
     <QuickCapture v-if="!isTransfer" />
+    <CaptureDialog v-if="desktop && capture" :capture="capture" :draft="board?.hasDraft"
+      @insert-draft="board?.appendCapture($event)" @close="clearCapture" />
   </div>
   </el-config-provider>
 </template>

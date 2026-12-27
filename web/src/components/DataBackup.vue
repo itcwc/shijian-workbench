@@ -3,14 +3,26 @@ import { countLabel, language, t } from '../i18n'
 import { ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
 import { ref } from 'vue'
-import { parseTaskBackup, restoreTaskBackup, serializeTaskBackup } from '../data/taskBackup'
+import { parseTaskBackup, importWithImages, exportWithImages } from '../data/taskBackup'
 import { tasks, todayStr } from '../data/taskStore'
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const importing = ref(false)
 
-function exportBackup() {
-  const blob = new Blob([serializeTaskBackup(tasks.value)], { type: 'application/json' })
+const exporting = ref(false)
+async function exportBackup() {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    download(await exportWithImages(tasks.value))
+  } catch {
+    ElMessage.error(t('screenshotError'))
+  } finally {
+    exporting.value = false
+  }
+}
+function download(json: string) {
+  const blob = new Blob([json], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -40,7 +52,7 @@ async function importBackup(event: Event) {
     ).then(() => true, () => false)
     if (!confirmed) return
 
-    restoreTaskBackup(backup)
+    await importWithImages(backup)
     ElMessage.success(language.value === 'en' ? `Imported ${countLabel(backup.tasks.length)}` : `已导入 ${backup.tasks.length} 项任务`)
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : t('importError'))
@@ -56,8 +68,9 @@ async function importBackup(event: Event) {
       <div>
         <h2><el-text>{{ t('exportBackup') }}</el-text></h2>
         <el-text tag="p" size="small">{{ language === 'en' ? `Save ${countLabel(tasks.length)} and your theme as a JSON file.` : `将当前 ${tasks.length} 项任务和主题设置保存为 JSON 文件。` }}</el-text>
+        <el-text v-if="tasks.some(task => task.screenshots?.length)" tag="p" size="small">{{ t('backupScreenshots') }}</el-text>
       </div>
-      <el-button type="primary" @click="exportBackup">{{ t('exportJson') }}</el-button>
+      <el-button type="primary" :loading="exporting" @click="exportBackup">{{ t('exportJson') }}</el-button>
     </div>
 
     <div class="backup-row">

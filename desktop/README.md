@@ -17,6 +17,13 @@ npm run desktop
 
 Run `npm run desktop:build` on Windows to create the x64 NSIS installer in `desktop/release/`. Electron and the Windows build tools are separate dependencies so GitHub Pages can build without them. Use the same version in the root and desktop packages.
 
+## Windows integration
+
+- The main window owns the task board. Desktop cards and the quick task window use a restricted preload and send actions back to that window. Their layout, tray preference and global bindings are local to the desktop profile.
+- Health reminders use a main-process timer and native Windows notifications. The app ID matches the NSIS installer. The installed app is recommended for notification testing. Keep the app running to keep reminders active.
+- Screen capture starts only on request. The overlay returns a selection to the main process. Offline OCR sends the selected PNG over standard input to Windows PowerShell 5.1 and the installed Windows OCR engine. The OCR helper needs no network access or temporary image file.
+- Task attachments use IndexedDB on the workspace origin. Backups containing images use version 2 and embed the PNG data. Text-only backups retain version 1.
+
 ## Local service
 
 - The desktop app loads bundled files at `http://127.0.0.1:5191/`. Keep this origin stable to retain the app's local storage. The standalone `npm run local` command uses port 5190 and the browser's own storage.

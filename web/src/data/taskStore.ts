@@ -1,10 +1,12 @@
 import { language, t } from '../i18n'
 import { ref, watch } from 'vue'
+import { removeImages, validImageIds } from './taskImages'
 
 /** 任务数据层：只做任务记录（标题 + 内容 + 完成），localStorage 持久化 */
 
 export interface Task {
   id: string
+  screenshots?: string[]
   title: string
   /** 任务内容 / 摘要详情 */
   content: string
@@ -130,6 +132,7 @@ export function loadTasks(): Task[] {
             id: d.id ?? `t_${Date.now()}`,
             title: d.title ?? '',
             content: d.content ?? '',
+            ...(validImageIds(d.screenshots) && { screenshots: d.screenshots }),
             done: !!d.done,
             completedOn: d.done && typeof d.completedOn === 'string' ? d.completedOn : undefined,
             pinned: !!d.pinned,
@@ -200,14 +203,21 @@ watch(
   { deep: true },
 )
 
+export function commitTasks(items: Task[]) {
+  saveTasks(items)
+  const retained = new Set(items.flatMap(item => item.screenshots ?? []))
+  const removed = tasks.value.flatMap(item => item.screenshots ?? []).filter(id => !retained.has(id))
+  tasks.value = items
+  if (removed.length) void removeImages(removed).catch(() => console.warn('Could not clean up unused screenshots'))
+}
+
 export function restoreTasks(restoredTasks: Task[]) {
   try {
     localStorage.setItem(CALENDAR_EXAMPLES_KEY, '1')
-    saveTasks(restoredTasks)
+    commitTasks(restoredTasks)
   } catch {
     throw new Error(t('storageError'))
   }
-  tasks.value = restoredTasks
 }
 
 export function toggleTaskDone(id: string) {

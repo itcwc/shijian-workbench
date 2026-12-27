@@ -22,8 +22,11 @@ import './styles.css'
 
 const app = createApp(App)
 
+if (window.shijianDesktop) document.documentElement.classList.add('desktop-shell')
+
 watch(workbenchTheme, (theme) => {
   document.documentElement.classList.toggle('dark', theme === 'dark')
+  window.shijianDesktop?.setTheme(theme)
 }, { immediate: true, flush: 'sync' })
 
 // 只注册实际用到的图标（菜单图标通过字符串动态引用，需要全局注册）

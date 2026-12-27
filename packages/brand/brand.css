@@ -6,7 +6,6 @@
 .shijian-mark {
   --mark-size: 2rem;
 
-  position: relative;
   display: inline-grid;
   flex: none;
   place-items: center;
@@ -20,13 +19,4 @@
   font-weight: 400;
   line-height: 1;
   white-space: nowrap;
-}
-
-.shijian-mark::before {
-  position: absolute;
-  inset: 12%;
-  border: 1px solid rgb(255 255 255 / 42%);
-  border-radius: 17%;
-  content: '';
-  pointer-events: none;
 }

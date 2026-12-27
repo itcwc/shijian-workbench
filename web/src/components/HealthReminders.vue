@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { t } from '../i18n'
+import { language, t } from '../i18n'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import {
   browserNotificationStatus,
+  desktopReminderStatus,
   HEALTH_REMINDERS,
   healthReminderSettings,
   saveHealthReminderSettings,
@@ -13,8 +14,24 @@ const draft = reactive({
   water: { ...healthReminderSettings.value.water },
   walk: { ...healthReminderSettings.value.walk },
 })
-const permission = ref(browserNotificationStatus())
+const desktop = window.shijianDesktop
+const permission = ref(desktop ? 'unsupported' : browserNotificationStatus())
 const requesting = ref(false)
+const windowsCopy = computed(() => language.value === 'en' ? {
+  title: 'Windows notifications',
+  checking: 'Connecting to Windows notifications…',
+  ready: 'Reminders continue when you minimize Shijian or send it to the tray.',
+  failed: 'Could not send notifications. Check Windows notification settings and try the installed version of Shijian.',
+  hint: 'Quitting Shijian stops reminders. Sleep can delay notifications and Do not disturb can hide banners.',
+  sent: 'Test notification sent to Windows.',
+} : {
+  title: 'Windows 通知',
+  checking: '正在连接 Windows 通知服务…',
+  ready: '最小化窗口或收起到系统托盘后，事间仍会按时提醒。',
+  failed: '无法发送通知。请检查 Windows 通知设置，或使用安装版事间后重试。',
+  hint: '退出事间后提醒会停止。电脑休眠可能延迟提醒，勿扰模式可能隐藏通知横幅。',
+  sent: '测试通知已发送给 Windows。',
+})
 const permissionLabels = computed(() => ({
   default: t('noPermission'),
   granted: t('granted'),
@@ -26,8 +43,10 @@ function refreshPermission() {
   permission.value = browserNotificationStatus()
 }
 
-onMounted(() => window.addEventListener('focus', refreshPermission))
-onBeforeUnmount(() => window.removeEventListener('focus', refreshPermission))
+if (!desktop) {
+  onMounted(() => window.addEventListener('focus', refreshPermission))
+  onBeforeUnmount(() => window.removeEventListener('focus', refreshPermission))
+}
 
 async function enableNotifications() {
   if (browserNotificationStatus() !== 'default') {
@@ -45,7 +64,16 @@ async function enableNotifications() {
   }
 }
 
-function testNotification() {
+async function testNotification() {
+  if (desktop) {
+    requesting.value = true
+    const ok = await desktop.testReminder().catch(() => false)
+    requesting.value = false
+    desktopReminderStatus.value = ok ? 'ready' : 'failed'
+    if (ok) ElMessage.success(windowsCopy.value.sent)
+    else ElMessage.error(windowsCopy.value.failed)
+    return
+  }
   refreshPermission()
   if (showHealthNotification(t('testTitle'), t('testMessage'))) {
     ElMessage.success(t('testSent'))
@@ -67,12 +95,22 @@ function saveSettings() {
 <template>
   <section class="health-reminders" :aria-label="t('health')">
     <div class="notification-panel">
-      <div class="notification-copy">
+      <div v-if="desktop" class="notification-copy">
+        <h2><el-text size="large">{{ windowsCopy.title }}</el-text></h2>
+        <el-text tag="p" role="status" :type="desktopReminderStatus === 'failed' ? 'danger' : undefined">
+          {{ windowsCopy[desktopReminderStatus] }}
+        </el-text>
+        <el-text tag="p" size="small">{{ windowsCopy.hint }}</el-text>
+      </div>
+      <div v-else class="notification-copy">
         <h2><el-text size="large">{{ t('notifications') }}</el-text></h2>
         <el-text tag="p" role="status">{{ permissionLabels[permission] }}</el-text>
         <el-text tag="p" size="small">{{ t('keepOpen') }}</el-text>
       </div>
-      <el-button v-if="permission === 'default'" type="primary" :loading="requesting" @click="enableNotifications">
+      <el-button v-if="desktop" :loading="requesting" :disabled="desktopReminderStatus === 'checking'" @click="testNotification">
+        {{ t('test') }}
+      </el-button>
+      <el-button v-else-if="permission === 'default'" type="primary" :loading="requesting" @click="enableNotifications">
         {{ t('enableNotifications') }}
       </el-button>
       <el-button v-else-if="permission === 'granted'" @click="testNotification">{{ t('test') }}</el-button>
@@ -170,6 +208,7 @@ function saveSettings() {
 
 .notification-copy {
   display: grid;
+  flex: 1 1 320px;
   gap: 6px;
   min-width: 0;
   line-height: 1.5;

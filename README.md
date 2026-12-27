@@ -6,6 +6,19 @@ Shijian is a local-first personal workspace. Capture tasks, review your month, s
 
 [Download for Windows x64](https://github.com/itcwc/shijian-workbench/releases/latest) · [Open web app](https://itcwc.github.io/shijian-workbench/app/?lang=en) · [打开网页版](https://itcwc.github.io/shijian-workbench/app/?lang=zh-CN) · [Website](https://itcwc.github.io/shijian-workbench/) · [中文官网](https://itcwc.github.io/shijian-workbench/zh/)
 
+## Windows desktop tools (v0.3.0)
+
+| What you want to do | How to do it |
+| --- | --- |
+| Keep a task in view | Right-click a card and choose **Show on desktop**. Drag the title bar to move the window and click its pin to toggle always on top. Closing the window keeps the task. |
+| Add a task from another app | Press `Ctrl + Alt + N`. Press Enter in the title or Ctrl + Enter in notes to save. Select **Show on desktop** to open the new card immediately. |
+| Capture and read text offline | Press `Ctrl + Alt + S` or click **Screenshot & OCR**. Drag to select a region on the display under your pointer. Double-click for the full display or press Esc to cancel. |
+| Receive reminders in the background | Enable and save water or movement reminders in the health reminders panel. Send a test notification, then minimize Shijian or hide it in the tray. |
+
+Change or disable shortcuts in **Settings → Desktop tools**. Closing the main window quits by default. Enable **Hide to tray when closing the main window** to keep Shijian running. Click the tray icon to return or right-click for quick actions and **Quit Shijian**. Reminders and shortcuts stop when you quit. Sleep and Do not disturb can affect notifications. Use the installed app to test Windows notifications.
+
+Copy a screenshot, save a PNG, or recognize text offline with an installed Windows Chinese or English OCR language pack. Review the text, then copy it or add the image, text or both to a new task, an existing task or the open draft. Save the draft to keep your changes. Screenshots stay on this device. Backups with screenshots include the original images and require v0.3.0 or later to restore. Earlier backups still work.
+
 ## Transfer files between your computer and phone
 
 Use the **Windows x64 app** or [run Shijian locally](#run-locally). The public web app on GitHub Pages supports the workspace features below. File transfer requires a local service on your computer.

@@ -11,6 +11,8 @@ const DRAG_THRESHOLD = 5
 const PANEL_WIDTH = 300
 const PANEL_INSET = 12
 const PANEL_GAP = 12
+// Reserve the draggable desktop header, including the native window controls.
+const topInset = window.shijianDesktop ? 60 : 0
 
 type Edge = 'left' | 'right' | 'top' | 'bottom'
 type Point = { x: number; y: number }
@@ -43,7 +45,7 @@ const buttonPosition = computed(() => {
   if (dragPosition.value) {
     return {
       x: clamp(dragPosition.value.x, 0, width),
-      y: clamp(dragPosition.value.y, 0, height),
+      y: clamp(dragPosition.value.y, topInset, height),
     }
   }
 
@@ -53,10 +55,10 @@ const buttonPosition = computed(() => {
     edge: null,
   }
   const insetX = Math.min(BUTTON_RADIUS, width / 2)
-  const insetY = Math.min(BUTTON_RADIUS, height / 2)
+  const insetY = Math.min(BUTTON_RADIUS, (height - topInset) / 2)
   return {
     x: edge === 'left' ? 0 : edge === 'right' ? width : clamp(x, insetX, width - insetX),
-    y: edge === 'top' ? 0 : edge === 'bottom' ? height : clamp(y, insetY, height - insetY),
+    y: edge === 'top' ? topInset : edge === 'bottom' ? height : clamp(y, topInset + insetY, height - insetY),
   }
 })
 
@@ -69,7 +71,7 @@ const panelStyle = computed(() => {
   const { width, height } = viewport.value
   const { x, y } = buttonPosition.value
   const gap = BUTTON_RADIUS + PANEL_GAP
-  const maxAbove = y - gap - PANEL_INSET
+  const maxAbove = y - topInset - gap - PANEL_INSET
   const maxBelow = height - y - gap - PANEL_INSET
   const above = maxAbove >= maxBelow
   const insetX = Math.min(PANEL_INSET, width / 2)
@@ -110,7 +112,7 @@ function onPointerUp(event: PointerEvent) {
     const { x, y } = buttonPosition.value
     const { width, height } = viewport.value
     const distances: [Edge, number][] = [
-      ['left', x], ['right', width - x], ['top', y], ['bottom', height - y],
+      ['left', x], ['right', width - x], ['top', y - topInset], ['bottom', height - y],
     ]
     const [edge, distance] = distances.reduce((nearest, candidate) =>
       candidate[1] < nearest[1] ? candidate : nearest,

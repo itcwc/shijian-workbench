@@ -1,0 +1,24 @@
+const { contextBridge, ipcRenderer } = require('electron')
+
+function listen(channel, listener) {
+  const handler = (_, value) => listener(value)
+  ipcRenderer.on(channel, handler)
+  return () => ipcRenderer.removeListener(channel, handler)
+}
+
+contextBridge.exposeInMainWorld('shijianDesktop', {
+  setTheme: theme => ipcRenderer.send('shijian:theme', theme),
+  configure: (preferences, language) => ipcRenderer.invoke('shijian:configure', preferences, language),
+  runTool: action => ipcRenderer.send('shijian:tool', action),
+  syncCards: payload => ipcRenderer.send('shijian:cards', payload),
+  onCardAction: callback => listen('shijian:card-action', callback),
+  syncReminders: (settings, language) => ipcRenderer.invoke('shijian:reminders', settings, language),
+  testReminder: () => ipcRenderer.invoke('shijian:reminder-test'),
+  onReminderFailed: callback => listen('shijian:reminder-failed', callback),
+  onCapture: callback => listen('capture:result', callback),
+  onCaptureError: callback => listen('capture:error', callback),
+  recognize: language => ipcRenderer.invoke('capture:ocr', language),
+  copyImage: () => ipcRenderer.invoke('capture:copy'),
+  saveImage: () => ipcRenderer.invoke('capture:save'),
+  clearCapture: () => ipcRenderer.send('capture:clear'),
+})

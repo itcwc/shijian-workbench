@@ -2,8 +2,12 @@
 import { t } from '../i18n'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Search } from '@element-plus/icons-vue'
-import { Pin } from 'lucide-vue-next'
-import { addTask as createTask, colorHex, displayText, tasks, toggleTaskDone, type Task, type TaskColor } from '../data/taskStore'
+import { Images, MonitorUp, Pin, Scissors, X } from 'lucide-vue-next'
+import { colorHex, commitTasks, displayText, tasks, toggleTaskDone, type Task, type TaskColor } from '../data/taskStore'
+import { appendToDraft, beginDraft, saveDraft, type CaptureInsert } from '../data/taskEditor'
+import { loadImages } from '../data/taskImages'
+import { desktop } from '../data/desktopTools'
+import { showDesktopCard } from '../data/desktopCards'
 import TaskColorFilter from './TaskColorFilter.vue'
 import TaskFields from './TaskFields.vue'
 
@@ -39,52 +43,80 @@ function togglePin(id: string) {
   if (t) t.pinned = !t.pinned
 }
 function removeTask(id: string) {
-  tasks.value = tasks.value.filter((x) => x.id !== id)
+  try { commitTasks(tasks.value.filter((x) => x.id !== id)) }
+  catch { ElMessage.error(t('saveError')) }
 }
 
 const taskDialogVisible = ref(false)
 const taskFields = ref<InstanceType<typeof TaskFields>>()
-const taskForm = ref({ id: '', title: '', content: '', color: 'info' as TaskColor })
+const taskForm = ref(beginDraft())
+const savedImages = ref<Record<string, string>>({})
+const saving = ref(false)
+const previews = computed(() => [
+  ...taskForm.value.existing.map(id => savedImages.value[id]),
+  ...taskForm.value.images,
+])
+const zoom = ref('')
 
 function openAdd() {
-  taskForm.value = { id: '', title: '', content: '', color: 'info' }
+  taskForm.value = beginDraft()
   taskDialogVisible.value = true
 }
 
-function openDetail(task: Task) {
-  taskForm.value = { id: task.id, title: displayText(task).title, content: displayText(task).content, color: task.color }
+async function openDetail(task: Task) {
+  taskForm.value = beginDraft(task)
+  savedImages.value = {}
   taskDialogVisible.value = true
-}
-
-function saveTaskForm() {
-  const { id, title, content, color } = taskForm.value
-  if (id) {
-    const task = tasks.value.find((item) => item.id === id)
-    if (task) {
-      const displayed = displayText(task)
-      if (title.trim() !== displayed.title || content !== displayed.content) {
-        task.title = title.trim() || displayed.title
-        task.content = content
-      }
-      task.color = color
-    }
-  } else {
-    if (!title.trim()) {
-      ElMessage.warning(t('enterTitle'))
-      return
-    }
-    createTask(title, content, color)
-    ElMessage.success(t('added'))
+  if (task.screenshots?.length) {
+    try {
+      const images = await loadImages(task.screenshots)
+      if (taskDialogVisible.value && taskForm.value.id === task.id) savedImages.value = images
+    } catch { ElMessage.error(t('screenshotError')) }
   }
-  taskDialogVisible.value = false
 }
+
+function removeImage(index: number) {
+  const { existing, images } = taskForm.value
+  if (index < existing.length) existing.splice(index, 1)
+  else images.splice(index - existing.length, 1)
+}
+
+function clearDraft() {
+  if (taskDialogVisible.value) return
+  savedImages.value = {}
+  taskForm.value = beginDraft()
+  zoom.value = ''
+}
+
+async function saveTaskForm() {
+  if (saving.value) return
+  const draft = taskForm.value
+  if (!draft.id && !draft.title.trim()) return ElMessage.warning(t('enterTitle'))
+  saving.value = true
+  try {
+    await saveDraft(draft)
+    if (!draft.id) ElMessage.success(t('added'))
+    taskDialogVisible.value = false
+  } catch {
+    ElMessage.error(draft.images.length ? t('screenshotError') : t('saveError'))
+  } finally { saving.value = false }
+}
+
+defineExpose({
+  hasDraft: taskDialogVisible,
+  appendCapture: (value: CaptureInsert) => appendToDraft(taskForm.value, value),
+  editTask(id: string) {
+    const task = tasks.value.find(item => item.id === id)
+    if (task) void openDetail(task)
+  },
+})
 
 /* ---------- 右键菜单：完成 / 删除 ---------- */
 const menu = ref({ visible: false, x: 0, y: 0, task: null as Task | null })
 
 function onContextMenu(e: MouseEvent, task: Task) {
-  const w = 160
-  const h = 92
+  const w = 180
+  const h = desktop ? 132 : 92
   menu.value = {
     visible: true,
     x: Math.min(e.clientX, window.innerWidth - w - 8),
@@ -101,6 +133,10 @@ function onToggleDone() {
 }
 function onRemove() {
   if (menu.value.task) removeTask(menu.value.task.id)
+  closeMenu()
+}
+function sendToDesktop() {
+  if (menu.value.task) showDesktopCard(menu.value.task.id)
   closeMenu()
 }
 
@@ -336,6 +372,10 @@ function onCardClick(task: Task) {
           @contextmenu.prevent="item.task && onContextMenu($event, item.task)"
         >
           <template v-if="item.task">
+            <button v-if="desktop" class="pin-btn desktop-btn" :title="t('sendToDesktop')" :aria-label="t('sendToDesktop')"
+              @pointerdown.stop @click.stop="showDesktopCard(item.task.id)">
+              <MonitorUp :size="14" />
+            </button>
             <button
               class="pin-btn"
               :class="{ 'is-pinned': item.task.pinned }"
@@ -349,6 +389,7 @@ function onCardClick(task: Task) {
               <div class="card-top">
                 <span class="color-dot" :style="{ background: colorHex(item.task.color) }" />
                 <span class="card-title" :title="displayText(item.task).title">{{ displayText(item.task).title }}</span>
+                <span v-if="item.task.screenshots?.length" class="image-count" :title="t('screenshots')"><Images :size="13" />{{ item.task.screenshots.length }}</span>
               </div>
               <div v-if="displayText(item.task).content" class="card-content">{{ displayText(item.task).content }}</div>
             </div>
@@ -376,6 +417,7 @@ function onCardClick(task: Task) {
       :title="taskForm.id ? t('detail') : t('newTask')"
       width="min(720px, calc(100vw - 32px))"
       align-center
+      @closed="clearDraft"
       @opened="taskFields?.focusTitle()"
     >
       <TaskFields
@@ -383,13 +425,26 @@ function onCardClick(task: Task) {
         v-model:title="taskForm.title"
         v-model:content="taskForm.content"
         v-model:color="taskForm.color"
-        :rows="taskForm.id ? 14 : 10"
+        :rows="previews.length ? 5 : taskForm.id ? 14 : 10"
         @submit="saveTaskForm"
       />
+      <div v-if="previews.length" class="task-images" :aria-label="t('screenshots')">
+        <div v-for="(src, index) in previews" :key="index" class="thumb">
+          <button type="button" :disabled="!src" @click="zoom = src">
+            <img v-if="src" :src="src" :alt="t('capturePreview')" />
+            <span v-else>{{ t('screenshotMissing') }}</span>
+          </button>
+          <button type="button" class="remove-image" :aria-label="t('remove')" @click="removeImage(index)"><X :size="13" /></button>
+        </div>
+      </div>
       <template #footer>
+        <el-button v-if="desktop" class="draft-capture" @click="desktop.runTool('capture')"><Scissors :size="15" />{{ t('screenCapture') }}</el-button>
         <el-button @click="taskDialogVisible = false">{{ t('cancel') }}</el-button>
-        <el-button type="primary" @click="saveTaskForm">{{ taskForm.id ? t('save') : t('newTask') }}</el-button>
+        <el-button type="primary" :loading="saving" @click="saveTaskForm">{{ taskForm.id ? t('save') : t('newTask') }}</el-button>
       </template>
+    </el-dialog>
+    <el-dialog :model-value="!!zoom" append-to-body :title="t('capturePreview')" align-center width="min(1100px,92vw)" @close="zoom = ''">
+      <img v-if="zoom" :src="zoom" :alt="t('capturePreview')" class="full-shot" />
     </el-dialog>
 
     <!-- 右键菜单 -->
@@ -405,6 +460,7 @@ function onCardClick(task: Task) {
           :style="{ left: menu.x + 'px', top: menu.y + 'px' }"
           @click.stop
         >
+          <button v-if="desktop" class="ctx-item" @click="sendToDesktop">{{ t('sendToDesktop') }}</button>
           <button class="ctx-item" @click="onToggleDone">
             {{ menu.task?.done ? t('reopen') : t('complete') }}
           </button>
@@ -418,7 +474,18 @@ function onCardClick(task: Task) {
 <style scoped>
 :global(.task-detail-dialog) {
   padding-inline: clamp(20px, 3vw, 24px);
+  max-height: 90vh;
+  overflow: auto;
 }
+.image-count { font-size: 12px; display: inline-flex; align-items: center; gap: 3px; margin-top: 5px; color: var(--el-color-primary); }
+.task-images { margin-top: 12px; display: flex; gap: 12px; overflow-x: auto; padding-block: 4px; }
+.thumb { position: relative; flex: none; }
+.thumb button { background: var(--el-fill-color); color: var(--el-text-color-regular); display: grid; place-items: center; width: 104px; height: 68px; padding: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; cursor: zoom-in; }
+.thumb img { width: 100%; height: 66px; object-fit: contain; }
+.thumb .remove-image { position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; background: var(--el-bg-color); cursor: pointer; }
+.full-shot { display: block; max-width: 100%; max-height: 75vh; margin: auto; }
+.draft-capture { float: left; }
+.draft-capture svg { margin-right: 6px; }
 
 .board {
   container-type: inline-size;
@@ -584,7 +651,8 @@ function onCardClick(task: Task) {
   opacity: 0;
   transition: opacity 0.15s, transform 0.15s;
 }
-.task-card:hover .pin-btn {
+.pin-btn.desktop-btn { left: auto; right: -7px; }
+.task-card:hover .pin-btn, .pin-btn:focus-visible {
   opacity: 1;
 }
 .pin-btn:hover {
@@ -640,7 +708,7 @@ function onCardClick(task: Task) {
 }
 .ctx-menu {
   position: fixed;
-  min-width: 152px;
+  width: 180px;
   padding: 6px;
   background: var(--el-bg-color-overlay);
   border: 1px solid var(--el-border-color-light);

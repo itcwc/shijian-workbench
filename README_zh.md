@@ -6,6 +6,19 @@
 
 [下载 Windows x64 安装版](https://github.com/itcwc/shijian-workbench/releases/latest) · [打开网页版](https://itcwc.github.io/shijian-workbench/app/?lang=zh-CN) · [Open web app](https://itcwc.github.io/shijian-workbench/app/?lang=en) · [中文产品介绍](https://itcwc.github.io/shijian-workbench/zh/) · [English website](https://itcwc.github.io/shijian-workbench/)
 
+## Windows 桌面工具（v0.3.0）
+
+| 想做的事 | 操作 |
+| --- | --- |
+| 让任务留在眼前 | 右键任务卡，选择「发送到桌面」，也可点击悬停时右上角的图标。拖动标题栏移动小窗，用图钉切换窗口置顶。关闭小窗会保留任务。 |
+| 在其他软件里记任务 | 按 `Ctrl + Alt + N` 打开快捷记录。标题按 Enter、正文按 Ctrl + Enter 保存。勾选「贴到桌面」可直接显示新卡片。 |
+| 截图与离线识字 | 按 `Ctrl + Alt + S`，或点击工作台顶部的「截图与识字」。在鼠标所在屏幕拖出选区，双击截取整屏，按 Esc 或右键取消。 |
+| 最小化后继续提醒 | 在「定时任务 → 健康提醒」开启喝水或走动提醒并保存。可以先发送测试通知。最小化或隐藏到托盘后，Windows 仍能接收提醒。 |
+
+在「系统设置 → 桌面工具」更换或禁用快捷键，也可开启「关闭主窗口时隐藏到托盘」。默认关闭主窗口会退出。单击托盘图标恢复窗口，右键可快速新建、截图或退出。退出后提醒和快捷键都会停止，电脑休眠或系统勿扰模式可能影响通知。建议使用安装版测试 Windows 通知。
+
+截图后可以复制图片、另存 PNG，或用 Windows 已安装的中文或英文 OCR 组件离线识别。识别出的文字可编辑和复制，也可与图片一起或分别插入新任务、已有任务或正在编辑的草稿。插入草稿后请保存任务。截图附件保存在本机，含截图的 JSON 备份会包含原图，需要 v0.3.0 或更新版本恢复。旧版纯文本任务备份仍可导入。
+
 ## 电脑与手机互传文件
 
 在电脑上安装 **Windows x64 桌面版**，或[在本地运行事间](#本地运行)。官网网页版可直接使用下方的工作台功能。文件互传需要电脑上的本地服务。

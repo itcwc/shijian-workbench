@@ -1,6 +1,6 @@
 {
   "name": "shijian-desktop",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "Shijian · 事间 — local-first personal workspace",
   "author": "itcwc",
@@ -50,6 +50,8 @@
     "nsis": {
       "artifactName": "Shijian-Setup-${version}-${arch}.${ext}",
       "oneClick": false,
+      "include": "build/installer-locale.nsh",
+      "displayLanguageSelector": true,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "installerLanguages": [

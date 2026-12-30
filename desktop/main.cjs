@@ -1,5 +1,6 @@
 const { app, BrowserWindow, dialog, Menu, nativeTheme, shell } = require('electron')
 const { join } = require('node:path')
+const { readFileSync } = require('node:fs')
 const { createTransferServer } = require('./transfer-server.cjs')
 
 const appId = 'com.itcwc.shijian'
@@ -18,6 +19,16 @@ function showMain() {
   if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.show()
   mainWindow.focus()
+}
+
+function installLanguageArgs() {
+  if (!app.isPackaged || !windows) return []
+  try {
+    const locale = readFileSync(join(process.resourcesPath, 'install-locale'), 'utf8').trim()
+    return ['zh-CN', 'en'].includes(locale) ? ['--install-locale=' + locale] : []
+  } catch {
+    return [] // Unpacked builds and older installations have no installer hint.
+  }
 }
 
 async function start() {
@@ -46,6 +57,7 @@ async function start() {
     webPreferences: {
       contextIsolation: true, sandbox: true, nodeIntegration: false,
       preload: windows ? join(__dirname, 'preload.cjs') : undefined,
+      additionalArguments: installLanguageArgs(),
     },
   })
   const contents = mainWindow.webContents

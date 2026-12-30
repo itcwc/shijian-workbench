@@ -6,7 +6,9 @@
 
 [下载 Windows x64 安装版](https://github.com/itcwc/shijian-workbench/releases/latest) · [打开网页版](https://itcwc.github.io/shijian-workbench/app/?lang=zh-CN) · [Open web app](https://itcwc.github.io/shijian-workbench/app/?lang=en) · [中文产品介绍](https://itcwc.github.io/shijian-workbench/zh/) · [English website](https://itcwc.github.io/shijian-workbench/)
 
-## Windows 桌面工具（v0.3.1）
+## Windows 桌面工具（v0.3.2）
+
+安装时可选择简体中文或英语。快捷方式随之显示「事间」或「Shijian」，首次启动沿用安装语言。升级会保留应用内已有的语言设置。
 
 | 想做的事 | 操作 |
 | --- | --- |

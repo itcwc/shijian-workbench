@@ -7,6 +7,7 @@ function listen(channel, listener) {
 }
 
 contextBridge.exposeInMainWorld('shijianDesktop', {
+  installLocale: process.argv.find(arg => arg.startsWith('--install-locale='))?.split('=')[1],
   setTheme: theme => ipcRenderer.send('shijian:theme', theme),
   configure: (preferences, language) => ipcRenderer.invoke('shijian:configure', preferences, language),
   runTool: action => ipcRenderer.send('shijian:tool', action),

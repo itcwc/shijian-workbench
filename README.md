@@ -6,7 +6,9 @@ Shijian is a local-first personal workspace. Capture tasks, review your month, s
 
 [Download for Windows x64](https://github.com/itcwc/shijian-workbench/releases/latest) · [Open web app](https://itcwc.github.io/shijian-workbench/app/?lang=en) · [打开网页版](https://itcwc.github.io/shijian-workbench/app/?lang=zh-CN) · [Website](https://itcwc.github.io/shijian-workbench/) · [中文官网](https://itcwc.github.io/shijian-workbench/zh/)
 
-## Windows desktop tools (v0.3.1)
+## Windows desktop tools (v0.3.2)
+
+Choose English or Simplified Chinese during setup. The installer names the shortcuts **Shijian** or **事间** and sets the language on first launch. Upgrades keep your existing app language.
 
 | What you want to do | How to do it |
 | --- | --- |

@@ -16,9 +16,9 @@ function initialLanguage(): Language {
     const saved = normalize(localStorage.getItem(preference))
     if (saved) return saved
   } catch { /* A private window may disable storage. */ }
-  // English is the default for a new browser. A user can still choose
-  // Simplified Chinese from Settings, and that choice is remembered above.
-  return 'en'
+  // Setup seeds the first launch only. The watcher persists later changes.
+  const installLocale = typeof window !== 'undefined' ? window.shijianDesktop?.installLocale : undefined
+  return normalize(installLocale ?? null) ?? 'en'
 }
 
 export const language = ref<Language>(initialLanguage())

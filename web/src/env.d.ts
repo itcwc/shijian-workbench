@@ -24,6 +24,7 @@ type CaptureResult = { ok: true } | { ok: false; error: string }
 
 interface Window {
   shijianDesktop?: {
+    installLocale?: string
     setTheme(theme: import('./data/theme').WorkbenchTheme): void
     configure(preferences: DesktopPreferences, language: string): Promise<{ quick: boolean; capture: boolean }>
     getUpdateState(): Promise<UpdateState>

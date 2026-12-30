@@ -82,6 +82,43 @@ test('version 1 and text-only OCR edits need no attachment storage', async () =>
   assert.equal(app.images.size, 0)
 })
 
+test('an open task dialog keeps desktop edits to other fields while attaching screenshots', async () => {
+  const app = setup()
+  app.commitTasks([task])
+  const draft = app.beginDraft(app.tasks.value[0])
+  app.appendToDraft(draft, { image: png, text: 'OCR' })
+  app.commitTasks([{ ...task, title: 'Desktop title', done: true }])
+  await app.saveDraft(draft)
+  const [saved] = app.loadTasks()
+  assert.equal(saved.title, 'Desktop title')
+  assert.equal(saved.content, 'Notes\n\nOCR')
+  assert.equal(saved.done, true)
+  assert.equal(app.images.get(saved.screenshots[0]), png)
+
+  const second = app.beginDraft(saved)
+  second.title = 'Dialog title'
+  app.commitTasks([{ ...saved, content: 'Desktop notes' }])
+  await app.saveDraft(second)
+  assert.deepEqual(app.loadTasks(), [{ ...saved, title: 'Dialog title', content: 'Desktop notes' }])
+})
+
+test('divergent edits to the same field block saving and roll back new images', async () => {
+  for (const field of ['title', 'content']) {
+    const app = setup()
+    app.commitTasks([task])
+    const draft = app.beginDraft(app.tasks.value[0])
+    draft[field] = 'Dialog'
+    app.appendToDraft(draft, { image: png, text: '' })
+    app.commitTasks([{ ...task, [field]: 'Desktop' }])
+    await assert.rejects(app.saveDraft(draft), app.TaskChangedError)
+    assert.equal(app.loadTasks()[0][field], 'Desktop')
+    assert.equal(app.images.size, 0)
+    draft[field] = 'Desktop'
+    await app.saveDraft(draft)
+    assert.equal(app.loadTasks()[0][field], 'Desktop')
+  }
+})
+
 test('new screenshots and OCR text round-trip in version 2 with fresh IDs and clean metadata', async () => {
   const app = setup()
   app.commitTasks([])

@@ -1,6 +1,6 @@
 {
   "name": "shijian-desktop",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Shijian · 事间 — local-first personal workspace",
   "author": "itcwc",
@@ -20,6 +20,7 @@
       "main.cjs",
       "preload.cjs",
       "desktop-tools.cjs",
+      "updates.cjs",
       "cards.cjs",
       "cards/**/*",
       "reminders.cjs",
@@ -30,10 +31,10 @@
       "capture-preload.cjs",
       "capture-ocr.ps1",
       "transfer-inbox.cjs",
-      "transfer-server.cjs",
-      "shijian.ico"
+      "transfer-server.cjs"
     ],
     "extraResources": [
+      "shijian.ico",
       {
         "from": "../dist",
         "to": "web"

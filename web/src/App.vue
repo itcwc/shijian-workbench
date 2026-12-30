@@ -2,7 +2,7 @@
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import en from 'element-plus/es/locale/lang/en'
-import { ExternalLink, Scissors } from 'lucide-vue-next'
+import { ExternalLink, Scissors, X } from 'lucide-vue-next'
 import { countLabel, language, switchLanguage, t } from './i18n'
 import TaskBoard from './components/TaskBoard.vue'
 import QuickCapture from './components/QuickCapture.vue'
@@ -14,6 +14,7 @@ import LanguageSettings from './components/LanguageSettings.vue'
 import { startHealthReminderScheduler } from './data/healthReminders'
 import { startDesktopCards } from './data/desktopCards'
 import { desktop, startDesktopTools, bindings, desktopPreferences } from './data/desktopTools'
+import { openRelease, startDesktopUpdates, updateNotice } from './data/desktopUpdates'
 
 const FileTransfer = defineAsyncComponent(() => import('./components/FileTransfer.vue'))
 const DesktopSettings = defineAsyncComponent(() => import('./components/DesktopSettings.vue'))
@@ -82,6 +83,7 @@ onMounted(() => {
       board.value?.editTask(id)
     }),
     startDesktopTools(),
+    startDesktopUpdates(),
   )
 })
 onBeforeUnmount(() => stop.forEach(fn => fn()))
@@ -195,6 +197,12 @@ function selectSecond(index: number) {
           {{ language === 'en' ? '中文' : 'English' }}
         </button>
       </header>
+
+      <div v-if="updateNotice" class="update-notice" role="status">
+        <span>{{ t('updateAvailable') }} v{{ updateNotice }}</span>
+        <el-button link type="primary" @click="openRelease">{{ t('updateDownload') }}<ExternalLink :size="13" /></el-button>
+        <button class="dismiss" :aria-label="t('dismissUpdate')" @click="updateNotice = undefined"><X :size="16" /></button>
+      </div>
 
       <!-- 内容版面：三级页签 + 对应内容 -->
       <section class="content-body">

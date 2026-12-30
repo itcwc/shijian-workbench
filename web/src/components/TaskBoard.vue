@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import { Images, MonitorUp, Pin, Scissors, X } from 'lucide-vue-next'
 import { colorHex, commitTasks, displayText, tasks, toggleTaskDone, type Task, type TaskColor } from '../data/taskStore'
-import { appendToDraft, beginDraft, saveDraft, type CaptureInsert } from '../data/taskEditor'
+import { appendToDraft, beginDraft, saveDraft, TaskChangedError, type CaptureInsert } from '../data/taskEditor'
 import { loadImages } from '../data/taskImages'
 import { desktop } from '../data/desktopTools'
 import { showDesktopCard } from '../data/desktopCards'
@@ -97,8 +97,8 @@ async function saveTaskForm() {
     await saveDraft(draft)
     if (!draft.id) ElMessage.success(t('added'))
     taskDialogVisible.value = false
-  } catch {
-    ElMessage.error(draft.images.length ? t('screenshotError') : t('saveError'))
+  } catch (error) {
+    ElMessage.error(error instanceof TaskChangedError ? error.message : t(draft.images.length ? 'screenshotError' : 'saveError'))
   } finally { saving.value = false }
 }
 
@@ -543,11 +543,13 @@ function onCardClick(task: Task) {
   .task-grid { grid-template-columns: 1fr; }
 }
 
+.task-card, .drag-ghost {
+  border-radius: 6px;
+}
 .task-card {
   position: relative;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-light);
-  border-radius: 12px;
   padding: 16px 18px;
   width: 100%;
   min-width: 0;
@@ -684,7 +686,6 @@ function onCardClick(task: Task) {
   pointer-events: none;
   background: var(--el-bg-color-overlay);
   border: 1px solid var(--el-color-primary);
-  border-radius: 12px;
   padding: 16px 18px;
   box-shadow: 0 18px 44px rgba(31, 58, 95, 0.24);
   transform: rotate(1.5deg);

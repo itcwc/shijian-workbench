@@ -2,6 +2,7 @@ const { app, globalShortcut, Menu, Tray } = require('electron')
 const { createCards } = require('./cards.cjs')
 const { createReminders } = require('./reminders.cjs')
 const { createCapture } = require('./capture.cjs')
+const { createUpdates } = require('./updates.cjs')
 
 function createDesktopTools(options) {
   const { mainWindow, origin, icon, showMain } = options
@@ -9,13 +10,15 @@ function createDesktopTools(options) {
   const trusted = event => !disposed && event.sender === contents &&
     event.senderFrame === contents.mainFrame && event.senderFrame?.origin === origin
   let language = 'en'
-  let background = false
+  // Keep desktop cards alive even if the window closes before preferences arrive.
+  let background = true
   let disposed = false
   const registered = new Map()
   const tray = new Tray(icon)
   const cards = createCards(options)
   const reminders = createReminders(options)
   const capture = createCapture({ ...options, getLanguage: () => language })
+  const updates = createUpdates({ ...options, getLanguage: () => language })
   const actions = {
     quick: () => cards.openQuick(),
     capture: () => capture.start(),
@@ -42,7 +45,7 @@ function createDesktopTools(options) {
   // Release only our own previous bindings, including when two keys are swapped.
   contents.ipc.handle('shijian:configure', (event, prefs, lang) => {
     if (!trusted(event) || !prefs || disposed) return { quick: false, capture: false }
-    background = prefs.closeToTray === true
+    background = prefs.closeToTray !== false
     language = lang === 'zh-CN' ? lang : 'en'
     const status = { quick: false, capture: false }
     for (const [name, shortcut] of registered) {
@@ -89,6 +92,7 @@ function createDesktopTools(options) {
       }
       for (const shortcut of registered.values()) globalShortcut.unregister(shortcut)
       tray.destroy()
+      updates.dispose()
       capture.dispose()
       reminders.dispose()
       cards.dispose()

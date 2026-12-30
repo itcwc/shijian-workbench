@@ -1,6 +1,6 @@
 import { ref, watchEffect } from 'vue'
 import { language, type Language } from '../i18n'
-import { displayText, isTaskColor, TASK_COLORS, tasks, toggleTaskDone, type TaskColor } from './taskStore'
+import { commitTasks, displayText, isTaskColor, TASK_COLORS, tasks, toggleTaskDone, type TaskColor } from './taskStore'
 import { beginDraft, saveDraft } from './taskEditor'
 import { workbenchTheme, type WorkbenchTheme } from './theme'
 
@@ -17,14 +17,21 @@ interface Card extends Placement {
   done: boolean
 }
 
+type SaveResult =
+  | { ok: true; value: string }
+  | { ok: false; reason: 'conflict'; value: string }
+  | { ok: false; reason: 'failed' }
+
 export type CardPayload =
   | { type: 'state'; language: Language; theme: WorkbenchTheme; colors: { name: TaskColor; hex: string; label: string }[]; cards: Card[]; focus?: string }
   | { type: 'result'; request: string; ok: boolean }
+  | { type: 'saved'; request: string; result: SaveResult }
 
 export type CardAction =
   | { type: 'edit' | 'done' | 'close'; id: string }
   | { type: 'placement'; placement: Placement }
   | { type: 'create'; request: string; title: string; content: string; color: TaskColor; desktop: boolean }
+  | { type: 'save'; request: string; id: string; field: 'title' | 'content'; base: string; value: string; expiresAt: number }
 
 const key = 'shijian.desktop.cards'
 const active = ref<string[]>([])
@@ -83,6 +90,22 @@ async function create(action: Extract<CardAction, { type: 'create' }>) {
   return true
 }
 
+function save({ id, field, base, value, expiresAt }: Extract<CardAction, { type: 'save' }>): SaveResult {
+  const task = tasks.value.find(item => item.id === id)
+  if (!task || !active.value.includes(id) || Date.now() >= expiresAt) return { ok: false, reason: 'failed' }
+  const text = displayText(task)
+  if (text[field] === value) return { ok: true, value }
+  if (text[field] !== base) return { ok: false, reason: 'conflict', value: text[field] }
+  try {
+    // Apply a single field to the latest task, keeping localized sample text and screenshots.
+    const updated = { ...task, title: text.title, content: text.content, [field]: value }
+    commitTasks(tasks.value.map(item => item === task ? updated : item))
+    return { ok: true, value }
+  } catch {
+    return { ok: false, reason: 'failed' }
+  }
+}
+
 export function startDesktopCards(onEdit: (id: string) => void): () => void {
   const desktop = window.shijianDesktop
   if (!desktop) return () => {}
@@ -116,6 +139,9 @@ export function startDesktopCards(onEdit: (id: string) => void): () => void {
         break
       case 'create':
         desktop.syncCards({ type: 'result', request: action.request, ok: await create(action) })
+        break
+      case 'save':
+        desktop.syncCards({ type: 'saved', request: action.request, result: save(action) })
         break
     }
   })

@@ -6,6 +6,8 @@ const page = join(__dirname, 'cards', 'index.html')
 const pageURL = pathToFileURL(page).href
 const preload = join(__dirname, 'cards', 'preload.cjs')
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high))
+const saveTimeout = 6000
+const saveFailed = { ok: false, reason: 'failed' }
 
 function placement(screen, saved, quick, occupied) {
   const valid = saved && ['x', 'y', 'width', 'height'].every(k => Number.isSafeInteger(saved[k]) && Math.abs(saved[k]) < 100000)
@@ -14,7 +16,7 @@ function placement(screen, saved, quick, occupied) {
   const minWidth = quick ? 380 : 240
   const minHeight = quick ? 242 : 148
   const width = clamp(valid ? saved.width : (quick ? 460 : 316), minWidth, area.width)
-  const height = clamp(valid ? saved.height : (quick ? 278 : 212), minHeight, area.height)
+  const height = clamp(valid ? saved.height : (quick ? 278 : 190), minHeight, area.height)
   const right = area.x + area.width - width
   const bottom = area.y + area.height - height
   let x = valid ? saved.x : area.x + Math.round((area.width - width) / 2)
@@ -36,6 +38,7 @@ function placement(screen, saved, quick, occupied) {
 function createCards({ mainWindow, icon, origin, showMain }, { BrowserWindow, screen } = require('electron')) {
   const contents = mainWindow.webContents
   const windows = new Map()
+  const saves = new Map()
   let state, quick, request
   let disposed = false
   let pendingQuick = false
@@ -91,20 +94,51 @@ function createCards({ mainWindow, icon, origin, showMain }, { BrowserWindow, sc
     else quick.win.webContents.send('card:error')
   }
 
+  function save(panel, edit) {
+    if (!trusted() || !panel.task || windows.get(panel.task.id) !== panel ||
+      !['title', 'content'].includes(edit?.field) || typeof edit.base !== 'string' ||
+      typeof edit.value !== 'string') return saveFailed
+    const { field, base } = edit
+    const value = field === 'title' ? edit.value.trim() : edit.value
+    if (field === 'title' && !value) return { ok: false, reason: 'empty' }
+
+    // A title blur can race a content save. Match each receipt independently.
+    const token = randomUUID()
+    return new Promise(resolve => {
+      const timer = setTimeout(() => complete(saveFailed), saveTimeout)
+      function complete(result) {
+        clearTimeout(timer)
+        saves.delete(token)
+        resolve(result)
+      }
+      saves.set(token, { panel, complete })
+      try {
+        send({ type: 'save', request: token, id: panel.task.id, field, base, value, expiresAt: Date.now() + saveTimeout })
+      } catch {
+        complete(saveFailed)
+      }
+    })
+  }
+
   function open(task) {
     const bounds = placement(screen, task?.bounds, !task, Array.from(windows.values(), panel => panel.win.getBounds()))
     const win = new BrowserWindow({
       ...bounds, icon, title: 'Shijian · 事间', frame: false, show: false, skipTaskbar: true,
       minimizable: false, maximizable: false, fullscreenable: false, alwaysOnTop: task?.top !== false,
-      backgroundColor: state.theme === 'dark' ? '#1d1e1f' : '#ffffff',
+      // Leave room for the rounded card edges and the floating pin. Quick capture stays opaque.
+      ...(task ? { transparent: true, hasShadow: false, backgroundColor: '#00000000' }
+        : { backgroundColor: state.theme === 'dark' ? '#1d1e1f' : '#ffffff' }),
       webPreferences: { preload, sandbox: true, contextIsolation: true, nodeIntegration: false },
     })
     const panel = { win, task }
     const child = win.webContents
     child.setWindowOpenHandler(() => ({ action: 'deny' }))
     child.on('will-navigate', event => event.preventDefault())
+    const fromCard = event => !disposed && !child.isDestroyed() && event.sender === child &&
+      event.senderFrame === child.mainFrame && child.getURL() === pageURL
+    child.ipc.handle('card:save', (event, edit) => fromCard(event) ? save(panel, edit) : saveFailed)
     child.ipc.on('card:action', (event, action, draft) => {
-      if (disposed || event.sender !== child || event.senderFrame !== child.mainFrame || child.getURL() !== pageURL) return
+      if (!fromCard(event)) return
       if (action === 'close') return win.close()
       if (!task) {
         if (action === 'create') submit(panel, draft)
@@ -122,6 +156,9 @@ function createCards({ mainWindow, icon, origin, showMain }, { BrowserWindow, sc
     win.on('moved', () => remember(panel))
     win.on('resized', () => remember(panel))
     win.once('closed', () => {
+      for (const pending of saves.values()) {
+        if (pending.panel === panel) pending.complete(saveFailed)
+      }
       if (task && windows.get(task.id) === panel) {
         windows.delete(task.id)
         send({ type: 'close', id: task.id })
@@ -151,6 +188,10 @@ function createCards({ mainWindow, icon, origin, showMain }, { BrowserWindow, sc
 
   function update(event, payload) {
     if (!trusted() || event.sender !== contents || event.senderFrame !== contents.mainFrame || !payload) return
+    if (payload.type === 'saved') {
+      saves.get(payload.request)?.complete(payload.result)
+      return
+    }
     if (payload.type === 'result') {
       if (request && payload.request === request) finish(payload.ok === true)
       return

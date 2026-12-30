@@ -347,6 +347,28 @@ body {
   .desktop-shell .topbar::after { display: none; }
 }
 
+.update-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 20px 6px 32px;
+  font-size: 13px;
+  background: var(--el-color-primary-light-9);
+  border-bottom: 1px solid var(--el-color-primary-light-8);
+}
+.update-notice .el-button svg { margin-left: 5px; }
+.update-notice .dismiss {
+  display: flex;
+  margin-left: auto;
+  padding: 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+}
+.update-notice .dismiss:hover { background: var(--el-color-primary-light-8); }
+
 .content-body {
   flex: 1;
   min-height: 0;

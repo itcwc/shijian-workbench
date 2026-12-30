@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { Keyboard, Monitor, PanelsTopLeft, Scissors } from 'lucide-vue-next'
+import { computed } from 'vue'
+import { ExternalLink, Keyboard, Monitor, PanelsTopLeft, RefreshCw, Scissors } from 'lucide-vue-next'
 import { t } from '../i18n'
 import { desktop, desktopPreferences as prefs, bindings, defaultTools } from '../data/desktopTools'
+import { checkForUpdates, checkingManually, openRelease, savingAutoCheck, setAutoCheck, updateState as update } from '../data/desktopUpdates'
 
 const tools = [
   { key: 'quick', title: 'desktopQuick', detail: 'desktopQuickHelp', icon: PanelsTopLeft },
   { key: 'capture', title: 'screenCapture', detail: 'screenHelp', icon: Scissors },
 ] as const
 const accelerators = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter => 'Ctrl+Alt+' + letter)
+const checking = computed(() => checkingManually.value || update.value?.status === 'checking')
 </script>
 
 <template>
@@ -48,6 +51,31 @@ const accelerators = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter => 'Ctrl+Alt+'
         <el-switch v-model="prefs.closeToTray" :aria-label="t('closeToTray')" />
       </div>
     </div>
+    <div v-if="update" class="group software-updates">
+      <div class="line">
+        <div>
+          <h2><RefreshCw :size="17" />{{ t('softwareUpdates') }}</h2>
+          <p role="status">
+            {{ t('currentVersion') }} v{{ update.version }}
+            <span v-if="checking"> · {{ t('checkingUpdates') }}</span>
+            <span v-else-if="update.status === 'current'"> · {{ t('updatesCurrent') }}</span>
+            <span v-else-if="update.status === 'available' && update.latest"> · {{ t('updateAvailable') }} v{{ update.latest }}</span>
+            <span v-else-if="update.status === 'failed'" class="conflict"> · {{ t('updateFailed') }}</span>
+          </p>
+        </div>
+        <div class="controls update-actions">
+          <el-button v-if="update.status === 'available' || update.status === 'failed'" link type="primary" @click="openRelease">
+            {{ t(update.status === 'available' ? 'updateDownload' : 'viewReleases') }}<ExternalLink :size="13" />
+          </el-button>
+          <el-button :loading="checking" :disabled="savingAutoCheck" @click="checkForUpdates">{{ t('checkUpdates') }}</el-button>
+        </div>
+      </div>
+      <div class="line">
+        <div><h3>{{ t('autoCheckUpdates') }}</h3><p>{{ t('autoCheckHelp') }}</p></div>
+        <el-switch :model-value="update.enabled" :aria-label="t('autoCheckUpdates')" :loading="savingAutoCheck"
+          :disabled="checkingManually" @change="setAutoCheck" />
+      </div>
+    </div>
     <p class="tip">{{ t('desktopCardHelp') }}</p>
   </section>
 </template>
@@ -64,6 +92,9 @@ h3 { font-size: 14px; }
 svg { color: var(--el-color-primary); }
 p { font-size: 13px; line-height: 1.65; color: var(--el-text-color-regular); margin: 6px 0 0; }
 .conflict { color: var(--el-color-danger); }
+.update-actions { flex-wrap: wrap; }
+.update-actions .el-button { margin-left: 0; }
+.update-actions svg { margin-left: 5px; }
 .tip { color: var(--el-text-color-secondary); }
 select { padding: 0 8px; height: 32px; width: 132px; color: var(--el-text-color-primary); background: var(--el-bg-color); border: 1px solid var(--el-border-color); border-radius: 4px; cursor: pointer; }
 </style>

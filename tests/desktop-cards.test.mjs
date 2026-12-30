@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { pathToFileURL } from 'node:url'
+import { createRequire } from 'node:module'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import test from 'node:test'
+import { compileFunction } from 'node:vm'
+import { build } from 'esbuild'
 import { createCards } from '../desktop/cards.cjs'
 
 const task = { id: 'one', title: 'Test task', content: 'Notes', color: 'primary', done: false }
@@ -10,8 +13,13 @@ const origin = 'http://127.0.0.1:5191'
 
 function channel() {
   const messages = []
+  const handlers = new Map()
   const contents = Object.assign(new EventEmitter(), {
-    ipc: new EventEmitter(), mainFrame: { origin }, messages,
+    ipc: Object.assign(new EventEmitter(), {
+      handle: (name, fn) => handlers.set(name, fn),
+      invoke: (name, ...args) => handlers.get(name)(...args),
+    }),
+    mainFrame: { origin }, messages,
     isDestroyed: () => false,
     setWindowOpenHandler() {},
     send(name, body) { messages.push({ name, body }) },
@@ -53,6 +61,10 @@ function setup(t) {
     action(name, payload, override) {
       const sender = this.webContents
       sender.ipc.emit('card:action', { sender, senderFrame: sender.mainFrame, ...override }, name, payload)
+    }
+    async save(edit, override) {
+      const sender = this.webContents
+      return sender.ipc.invoke('card:save', { sender, senderFrame: sender.mainFrame, ...override }, edit)
     }
   }
   const sender = channel()
@@ -154,4 +166,115 @@ test('ignore unrelated frames, untrusted origins, and actions outside a window�
   card.action('done')
   assert.equal(ui.shows, 0)
   assert.equal(ui.sender.messages.length, before)
+})
+
+const titleEdit = { field: 'title', value: '  新标题  ', base: task.title }
+const failed = { ok: false, reason: 'failed' }
+
+test('inline saves are bound to the sender and can receive replies out of order without showing the main window', async t => {
+  const ui = setup(t)
+  ui.update([task, { ...task, id: 'two' }])
+  const [card] = ui.opened
+  const title = card.save({ ...titleEdit, id: 'two', done: true })
+  const content = card.save({ field: 'content', value: '   \n', base: task.content })
+  const [a, b] = ui.sender.messages.slice(-2).map(m => m.body)
+  assert.deepEqual(a, { type: 'save', id: task.id, field: 'title', value: '新标题', base: task.title,
+    request: a.request, expiresAt: a.expiresAt })
+  assert.equal(b.value, '   \n')
+  assert.notEqual(a.request, b.request)
+  const conflict = { ok: false, reason: 'conflict', value: 'Updated elsewhere' }
+  const success = { ok: true, value: a.value }
+  ui.sync({ type: 'saved', request: a.request, result: failed }, { senderFrame: {} })
+  ui.sync({ type: 'saved', request: b.request, result: conflict })
+  ui.sync({ type: 'saved', request: a.request, result: success })
+  assert.deepEqual(await title, success)
+  assert.deepEqual(await content, conflict)
+  assert.equal(ui.shows, 0)
+})
+
+test('reject empty titles, invalid fields, quick entry, and untrusted frames before sending edits', async t => {
+  const ui = setup(t)
+  ui.update([task])
+  ui.manager.openQuick()
+  const [card, quick] = ui.opened
+  const before = ui.sender.messages.length
+  assert.deepEqual(await quick.save(titleEdit), failed)
+  assert.deepEqual(await card.save({ ...titleEdit, value: '  ' }), { ok: false, reason: 'empty' })
+  assert.deepEqual(await card.save({ ...titleEdit, field: 'screenshots' }), failed)
+  assert.deepEqual(await card.save({ ...titleEdit, base: null }), failed)
+  assert.deepEqual(await card.save(titleEdit, { senderFrame: {} }), failed)
+  assert.deepEqual(await card.save(titleEdit, { sender: quick.webContents }), failed)
+  ui.sender.mainFrame.origin = 'https://example.invalid'
+  assert.deepEqual(await card.save(titleEdit), failed)
+  ui.sender.mainFrame.origin = origin
+  card.webContents.getURL = () => 'https://example.invalid'
+  assert.deepEqual(await card.save(titleEdit), failed)
+  assert.equal(ui.sender.messages.length, before)
+})
+
+test('a missing receipt times out and closing the window settles outstanding saves', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const ui = setup(t)
+  ui.update([task])
+  const [card] = ui.opened
+  const first = card.save(titleEdit)
+  t.mock.timers.tick(6000)
+  assert.deepEqual(await first, failed)
+  const retry = card.save(titleEdit)
+  ui.update([])
+  assert.deepEqual(await retry, failed)
+  assert.deepEqual(await card.save(titleEdit), failed)
+})
+
+// Connect the real Vue stores to the in-memory Electron windows above.
+test('inline edits preserve the other field, localized text, task metadata, and attachments', async t => {
+  const ui = setup(t)
+  const { outputFiles } = await build({
+    stdin: {
+      contents: "export * from './desktopCards'; export * from './taskStore'; export { language } from '../i18n'",
+      resolveDir: fileURLToPath(new URL('../web/src/data/', import.meta.url)),
+    },
+    bundle: true, write: false, platform: 'node', format: 'cjs', external: ['vue'],
+  })
+  const load = compileFunction(outputFiles[0].text, ['module', 'require', 'document', 'location', 'localStorage', 'window'])
+  const values = new Map()
+  const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) }
+  const desktop = {
+    syncCards: ui.sync,
+    onCardAction(fn) {
+      ui.sender.send = (_, action) => fn(action)
+      return () => {}
+    },
+  }
+  const mod = { exports: {} }
+  load(mod, createRequire(import.meta.url), { documentElement: {}, querySelector: () => null },
+    { search: '' }, storage, { shijianDesktop: desktop })
+  const app = mod.exports
+  const sample = app.tasks.value[0]
+  sample.screenshots = ['389fb955-93bd-4a76-b36b-33a4445ccbe1']
+  sample.pinned = true
+  app.language.value = 'zh-CN'
+  const text = app.displayText(sample)
+  assert.notEqual(text.title, sample.title)
+  t.after(app.startDesktopCards(() => assert.fail('unexpected editor')))
+  app.showDesktopCard(sample.id)
+  const [card] = ui.opened
+  const edit = { field: 'title', base: text.title, value: '新标题' }
+  assert.deepEqual(await card.save(edit), { ok: true, value: edit.value })
+  assert.equal(app.tasks.value[0].content, text.content)
+  const content = '   第一行\n第二行  \n'
+  const results = await Promise.all([
+    card.save({ field: 'content', base: text.content, value: content }),
+    card.save({ ...edit, base: edit.value, value: '新标题 2' }),
+  ])
+  assert.deepEqual(results, [{ ok: true, value: content }, { ok: true, value: '新标题 2' }])
+  assert.deepEqual({ ...app.tasks.value[0] }, { ...sample, title: '新标题 2', content })
+  const persisted = () => JSON.parse(values.get(app.TASK_STORAGE_KEY))[0]
+  assert.deepEqual(persisted().screenshots, [...sample.screenshots])
+  assert.equal(persisted().content, content)
+  assert.deepEqual(await card.save(edit), { ok: false, reason: 'conflict', value: '新标题 2' })
+  storage.setItem = () => { throw new Error('full') }
+  assert.deepEqual(await card.save({ ...edit, base: '新标题 2' }), failed)
+  assert.equal(app.tasks.value[0].title, '新标题 2')
+  assert.equal(persisted().title, '新标题 2')
 })

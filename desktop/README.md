@@ -17,6 +17,14 @@ npm run desktop
 
 Run `npm run desktop:build` on Windows to create the x64 NSIS installer in `desktop/release/`. Electron and the Windows build tools are separate dependencies so GitHub Pages can build without them. Use the same version in the root and desktop packages.
 
+## Update checks
+
+To enable update alerts on v0.3.0 or earlier, or on a preview build of v0.3.1, manually install the [official Windows release](https://github.com/itcwc/shijian-workbench/releases/latest) over the previous version.
+
+Starting with the official v0.3.1 release, the desktop app checks GitHub Releases for the latest stable version after startup and roughly every 24 hours while running. It retries failed checks later. **Settings → Desktop tools** offers a manual check and a switch to disable automatic checks.
+
+Only public release metadata is requested. No workspace content is uploaded. Update alerts link to the official release page. Downloads and installation remain manual.
+
 ## Windows integration
 
 - The main window owns the task board. Desktop cards and the quick task window use a restricted preload and send actions back to that window. Their layout, tray preference and global bindings are local to the desktop profile.

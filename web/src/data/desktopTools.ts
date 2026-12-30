@@ -3,8 +3,9 @@ import { language, t } from '../i18n'
 
 export const desktop = window.shijianDesktop
 const settingsKey = 'shijian.desktop.tools'
+const settingsVersion = 2
 export const defaultTools: DesktopPreferences = {
-  quick: 'Ctrl+Alt+N', capture: 'Ctrl+Alt+S', closeToTray: false,
+  quick: 'Ctrl+Alt+N', capture: 'Ctrl+Alt+S', closeToTray: true,
 }
 
 function loadTools(): DesktopPreferences {
@@ -13,7 +14,10 @@ function loadTools(): DesktopPreferences {
       const settings = JSON.parse(localStorage.getItem(settingsKey) || '{}')
       const valid = (value: unknown) => typeof value === 'string' && (!value || /^Ctrl\+Alt\+[A-Z]$/.test(value))
       if (valid(settings.quick) && valid(settings.capture)) {
-        return { quick: settings.quick, capture: settings.capture, closeToTray: settings.closeToTray === true }
+        // v0.3.0 automatically saved false at startup, even without a user choice.
+        const closeToTray = settings.version === settingsVersion && typeof settings.closeToTray === 'boolean'
+          ? settings.closeToTray : defaultTools.closeToTray
+        return { quick: settings.quick, capture: settings.capture, closeToTray }
       }
     } catch { /* use defaults */ }
   }
@@ -35,7 +39,7 @@ export function startDesktopTools() {
       if (prefs.quick && !active.quick || prefs.capture && !active.capture) {
         ElMessage.warning(t('shortcutConflict'))
       }
-      localStorage.setItem(settingsKey, JSON.stringify(prefs))
+      localStorage.setItem(settingsKey, JSON.stringify({ ...prefs, version: settingsVersion }))
     } catch {
       ElMessage.error(t('saveError'))
     }

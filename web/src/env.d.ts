@@ -6,6 +6,14 @@ interface DesktopPreferences {
   closeToTray: boolean
 }
 
+interface UpdateState {
+  version: string
+  enabled: boolean
+  status: 'idle' | 'checking' | 'current' | 'available' | 'failed'
+  latest?: string
+  notify?: boolean
+}
+
 interface DesktopCapture {
   image: string
   width: number
@@ -18,6 +26,11 @@ interface Window {
   shijianDesktop?: {
     setTheme(theme: import('./data/theme').WorkbenchTheme): void
     configure(preferences: DesktopPreferences, language: string): Promise<{ quick: boolean; capture: boolean }>
+    getUpdateState(): Promise<UpdateState>
+    setAutoCheck(enabled: boolean): Promise<UpdateState>
+    checkForUpdates(): Promise<UpdateState>
+    onUpdateState(listener: (state: UpdateState) => void): () => void
+    openRelease(): void
     runTool(action: 'capture' | 'quick' | 'hide'): void
     syncCards(payload: import('./data/desktopCards').CardPayload): void
     onCardAction(listener: (action: import('./data/desktopCards').CardAction) => void): () => void

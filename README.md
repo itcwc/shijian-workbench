@@ -6,18 +6,28 @@ Shijian is a local-first personal workspace. Capture tasks, review your month, s
 
 [Download for Windows x64](https://github.com/itcwc/shijian-workbench/releases/latest) · [Open web app](https://itcwc.github.io/shijian-workbench/app/?lang=en) · [打开网页版](https://itcwc.github.io/shijian-workbench/app/?lang=zh-CN) · [Website](https://itcwc.github.io/shijian-workbench/) · [中文官网](https://itcwc.github.io/shijian-workbench/zh/)
 
-## Windows desktop tools (v0.3.0)
+## Windows desktop tools (v0.3.1)
 
 | What you want to do | How to do it |
 | --- | --- |
-| Keep a task in view | Right-click a card and choose **Show on desktop**. Drag the title bar to move the window and click its pin to toggle always on top. Closing the window keeps the task. |
+| Keep a task in view | Right-click a card and choose **Show on desktop**. Click the title or notes to edit. Changes save when you leave the field. Click the colored dot to toggle completion or drag the top edge to move the card. Hover to pin, open details or close the card. |
 | Add a task from another app | Press `Ctrl + Alt + N`. Press Enter in the title or Ctrl + Enter in notes to save. Select **Show on desktop** to open the new card immediately. |
 | Capture and read text offline | Press `Ctrl + Alt + S` or click **Screenshot & OCR**. Drag to select a region on the display under your pointer. Double-click for the full display or press Esc to cancel. |
 | Receive reminders in the background | Enable and save water or movement reminders in the health reminders panel. Send a test notification, then minimize Shijian or hide it in the tray. |
 
-Change or disable shortcuts in **Settings → Desktop tools**. Closing the main window quits by default. Enable **Hide to tray when closing the main window** to keep Shijian running. Click the tray icon to return or right-click for quick actions and **Quit Shijian**. Reminders and shortcuts stop when you quit. Sleep and Do not disturb can affect notifications. Use the installed app to test Windows notifications.
+By default, closing the main window hides it in the system tray. Desktop cards stay visible, and reminders and shortcuts keep working. Click the tray icon to return or right-click and choose **Quit Shijian** to exit. Closing an individual desktop card keeps the task.
+
+Change shortcuts and **Hide to tray when closing the main window** in **Settings → Desktop tools**. If you use the v0.3.0 installer, turn this option on manually. Sleep and Do not disturb can affect notifications. Use the installed app to test Windows notifications.
 
 Copy a screenshot, save a PNG, or recognize text offline with an installed Windows Chinese or English OCR language pack. Review the text, then copy it or add the image, text or both to a new task, an existing task or the open draft. Save the draft to keep your changes. Screenshots stay on this device. Backups with screenshots include the original images and require v0.3.0 or later to restore. Earlier backups still work.
+
+### Update Shijian
+
+**Using v0.3.0 or earlier, or a preview build of v0.3.1?** [Download the official installer](https://github.com/itcwc/shijian-workbench/releases/latest) to start receiving update alerts. Save your work and quit Shijian. If the tray icon is still visible, right-click it and choose **Quit Shijian**. Run the installer and keep the existing installation folder. No uninstall is needed.
+
+Starting with the official v0.3.1 release, Shijian checks GitHub Releases for the latest stable version after startup and about every 24 hours while running. If a check fails, Shijian tries again later. Go to **Settings → Desktop tools** to check now or turn off automatic checks.
+
+Checks request only public release information. Your workspace content stays on your device. When an update is available, the alert lets you open the official release page. You choose when to download and install it.
 
 ## Transfer files between your computer and phone
 

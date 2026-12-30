@@ -60,6 +60,7 @@ function setup() {
       start: () => effects.push('capture ' + getLanguage()), dispose: () => effects.push('dispose capture'),
     }) }],
     ['./reminders.cjs', { createReminders: () => ({ dispose: () => effects.push('dispose reminders') }) }],
+    ['./updates.cjs', { createUpdates: () => ({ dispose: () => effects.push('dispose updates') }) }],
   ])
   const mod = { exports: {} }
   load(mod, name => {
@@ -149,15 +150,32 @@ test('a throwing registration does not prevent the other command from binding', 
   assert.deepEqual(ui.effects, ['quick', 'capture en'])
 })
 
-test('close quits by default, hides only on opt-in, and tray Quit always exits', () => {
+test('closing before preferences arrive hides the main window and keeps desktop cards alive', () => {
   const ui = setup()
   ui.close()
-  ui.configure({ quick, capture, closeToTray: true })
-  ui.close()
-  ui.tray.menu.at(-1).click()
+  ui.tray.emit('click')
+  assert.deepEqual(ui.effects, ['prevent', 'hide', 'show'])
+})
+
+test('default and enabled close-to-tray keep cards and shortcuts live until tray Quit', () => {
+  for (const prefs of [{ quick, capture }, { quick, capture, closeToTray: true }]) {
+    const ui = setup()
+    ui.configure(prefs)
+    ui.close()
+    ui.keys.get(quick)()
+    ui.tray.menu[0].click()
+    ui.close()
+    assert.deepEqual(ui.effects, ['prevent', 'hide', 'quick', 'show', 'prevent', 'hide'])
+    ui.tray.menu.at(-1).click()
+    assert.equal(ui.effects.at(-1), 'quit')
+  }
+})
+
+test('explicitly disabling close-to-tray makes the main window close quit the app', () => {
+  const ui = setup()
   ui.configure({ quick, capture, closeToTray: false })
   ui.close()
-  assert.deepEqual(ui.effects, ['prevent', 'quit', 'prevent', 'hide', 'quit', 'prevent', 'quit'])
+  assert.deepEqual(ui.effects, ['prevent', 'quit'])
 })
 
 test('only the local main frame can configure tools or run allowed commands', () => {
@@ -191,5 +209,5 @@ test('quit releases only owned bindings, disposes each tool once and ignores lat
   assert.equal(ui.handlers.size, 0)
   assert.equal(ui.ipc.listenerCount('shijian:tool'), 0)
   assert.deepEqual([...ui.keys.keys()], ['Ctrl+Alt+Z'])
-  assert.deepEqual(ui.effects.sort(), ['destroy tray', 'dispose capture', 'dispose cards', 'dispose reminders'])
+  assert.deepEqual(ui.effects.sort(), ['destroy tray', 'dispose capture', 'dispose cards', 'dispose reminders', 'dispose updates'])
 })

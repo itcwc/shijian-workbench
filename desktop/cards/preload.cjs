@@ -8,5 +8,6 @@ contextBridge.exposeInMainWorld('cardWindow', {
   pin: () => ipcRenderer.send('card:action', 'pin'),
   toggle: () => ipcRenderer.send('card:action', 'done'),
   edit: () => ipcRenderer.send('card:action', 'edit'),
+  save: draft => ipcRenderer.invoke('card:save', draft),
   create: draft => ipcRenderer.send('card:action', 'create', draft),
 })

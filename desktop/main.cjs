@@ -36,7 +36,8 @@ async function start() {
     port: 5191,
   })
   const origin = new URL(server.url).origin
-  const icon = join(__dirname, 'shijian.ico')
+  // Windows loads ICOs by file path. An app.asar path returns an empty icon.
+  const icon = join(app.isPackaged ? process.resourcesPath : __dirname, 'shijian.ico')
   mainWindow = new BrowserWindow({
     width: 1240, height: 840, minWidth: 820, minHeight: 580,
     icon,
@@ -49,6 +50,7 @@ async function start() {
   })
   const contents = mainWindow.webContents
   if (windows) {
+    mainWindow.setAppDetails({ appId, appIconPath: icon, appIconIndex: 0 })
     const { createDesktopTools } = require('./desktop-tools.cjs')
     tools = createDesktopTools({ mainWindow, icon, origin, showMain })
     contents.ipc.on('shijian:theme', (event, theme) => {
